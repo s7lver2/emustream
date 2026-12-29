@@ -12,7 +12,8 @@ panel Tauri en Windows. La v1 son las fases 0-2 (retro + administración); el st
 - **`phase0/`**: pruebas de hardware en Raspberry Pi OS Lite: potencia/temperatura, mando con
   `evtest`, Moonlight contra Sunshine, emuladores RetroArch/PCSX-ReARMed y Wake-on-LAN, con
   runner y tabla de aceptación del spec.
-- **`menu/`**: menú Rust (winit/softbuffer en dev; objetivo SDL2 en Pi OS Lite), pestañas,
+- **`menu/`**: menú Rust con ventana real (winit/softbuffer en escritorio; backend SDL2/KMSDRM
+  opcional con `--features sdl2` para Pi OS Lite, ver `docs/SDL2_BACKEND.md`), pestañas,
   emparejado, botones genéricos, pausa, guardados vía `emustreamctl`, avisos y apagado.
 - **`service/`**: `emustreamctl` (CLI JSON y daemon opcional): biblioteca, guardados con 3
   copias, avisos con cola/sanitización, WoL, energía, actualizaciones con staging/rollback y
@@ -52,6 +53,10 @@ reales con el operador y, si aplica, `--with-emulators --rom/--bios`.
 - `tests/acceptance.sh --quick`: `cargo check` en vez de test completo, para CI rápido.
 - `menu`: `--selftest` valida 52/52 comprobaciones (navegación, wake, cola JSON, apagado
   anidado, sanitización y export); `--export-frames menu/out` genera 13 PNG de 1280x720.
+  La ventana real se abre con `cargo run --release` (`--fullscreen` y `--frames N` para humo);
+  en Pi OS Lite se compila con `--features sdl2` y `SDL_VIDEODRIVER=kmsdrm`
+  (`docs/SDL2_BACKEND.md`). `cargo test` incluye tests de entrada, sesión y framebuffer sin
+  ventana.
 
 Requisitos: Rust (stable), Node para el frontend, `bash` y las herramientas de fase 0
 (`awk`, `sed`, `grep`, `date`). El panel Tauri necesita las dependencias de Tauri/NSIS en su

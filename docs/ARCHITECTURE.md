@@ -19,10 +19,12 @@
                  └──────────────────────────────┘
 ```
 
-- **Menú**: Rust, sin navegador. En escritorio usa `winit` + `softbuffer` para poder
-  ejecutarse/probarse en este equipo; el objetivo es Raspberry Pi OS Lite con un backend
-  SDL2 ligero (misma lógica de entrada/dibujo, renderer intercambiable). 1280x720 virtual,
-  escala al tamaño de tele, fullscreen. Entrada: mando SDL/gamepad + teclado para pruebas.
+- **Menú**: Rust, sin navegador. En escritorio usa `winit` + `softbuffer` (build por defecto)
+  para poder ejecutarse/probarse en este equipo; para Raspberry Pi OS Lite hay un backend
+  SDL2 opcional (`--features sdl2`, `SDL_VIDEODRIVER=kmsdrm`) que comparte la misma sesión
+  (lógica, entrada y dibujo) y solo cambia ventana/presentación; ver `docs/SDL2_BACKEND.md`.
+  1280x720 virtual, escala al tamaño de tele, fullscreen. Entrada: mando SDL/gamepad + teclado
+  para pruebas.
   Estado: home, pair, wake, play, error, no-console, control (fase 5). Datos: `proto/games.json`
   o biblioteca local; guardados vía `emustreamctl`; avisos con cola y sanitización.
 - **Servicio**: Rust, binario CLI `emustreamctl` y daemon opcional. Gestiona biblioteca,

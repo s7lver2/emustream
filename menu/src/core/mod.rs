@@ -12,6 +12,6 @@ pub mod state;
 pub use crate::emulator::{AlertDraft, Backend, CtlError, Demo, DemoMode, QueuedAlert, SaveInfo};
 pub use engine::{AppCore, PowerInfo, PowerSource};
 pub use game::{Game, Library, Source, Tab};
-pub use input::{Input, InputMap, InputSource};
+pub use input::{AxisLatch, Input, InputMap, InputSource, Key};
 pub use sanitize::sanitize_logs;
 pub use state::{ErrorKind, Screen};

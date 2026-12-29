@@ -2,7 +2,9 @@
 //!
 //! Uso:
 //! ```text
-//! emustream-menu                     # visor con ventana (winit/softbuffer)
+//! emustream-menu                     # ventana real (winit/softbuffer; SDL2 con --features sdl2)
+//! emustream-menu --fullscreen        # ventana a pantalla completa
+//! emustream-menu --frames 30         # modo humo: presenta 30 frames y sale
 //! emustream-menu --selftest          # comprueba núcleo + render sin ventana
 //! emustream-menu --export-frames out # escribe out/*.png (13 estados)
 //! emustream-menu --demo laptop-off   # ok | laptop-off | failure | offline
@@ -31,6 +33,10 @@ pub struct Cli {
     pub games: Option<PathBuf>,
     pub queue_dir: Option<PathBuf>,
     pub window: bool,
+    /// Abrir la ventana a pantalla completa (en KMSDRM es siempre así).
+    pub fullscreen: bool,
+    /// Modo humo: presentar N frames reales y salir con 0.
+    pub frames: Option<u32>,
 }
 
 impl Default for Cli {
@@ -44,6 +50,8 @@ impl Default for Cli {
             games: None,
             queue_dir: None,
             window: true,
+            fullscreen: false,
+            frames: None,
         }
     }
 }
@@ -55,6 +63,19 @@ pub fn parse_args<I: IntoIterator<Item = String>>(args: I) -> Result<Cli, String
         match arg.as_str() {
             "--selftest" => cli.selftest = true,
             "--window" => cli.window = true,
+            "--fullscreen" => cli.fullscreen = true,
+            "--frames" => {
+                let value = args
+                    .next()
+                    .ok_or_else(|| "--frames necesita un número de frames".to_string())?;
+                let n: u32 = value
+                    .parse()
+                    .map_err(|_| format!("--frames necesita un entero positivo: {value}"))?;
+                if n == 0 {
+                    return Err("--frames necesita un número mayor que 0".to_string());
+                }
+                cli.frames = Some(n);
+            }
             "--export-frames" => {
                 let value = args
                     .next()
@@ -117,6 +138,12 @@ pub fn print_usage() {
     println!("--games <ruta>            otro games.json");
     println!("--queue-dir <ruta>        cola local de avisos");
     println!("--window                  abre la ventana (por defecto)");
+    println!("--fullscreen              abre la ventana a pantalla completa");
+    println!("--frames <N>              modo humo: presenta N frames y sale con 0");
+    println!();
+    println!("Controles: flechas/Z o Intro (A), Escape o Retroceso (B), X mando, Y ayuda,");
+    println!("Q/E pestañas, M menú, F10 o Escape en Inicio para cerrar la ventana.");
+    println!("En la Raspberry Pi se compila con --features sdl2 (ver docs/SDL2_BACKEND.md).");
 }
 
 pub fn load_library(external: Option<&Path>) -> Result<Library, String> {
@@ -275,7 +302,23 @@ pub fn export_frames(dir: &Path) -> Result<usize, String> {
 }
 
 mod selftest;
+mod session;
+#[cfg(feature = "sdl2")]
+mod sdl;
 mod window;
+
+/// Elige el backend de ventana en tiempo de compilación: SDL2 si se compiló
+/// con `--features sdl2` (Raspberry Pi OS Lite) y winit + softbuffer si no.
+fn run_window(cli: Cli) -> Result<u8, String> {
+    #[cfg(feature = "sdl2")]
+    {
+        sdl::run(cli)
+    }
+    #[cfg(not(feature = "sdl2"))]
+    {
+        window::run(cli)
+    }
+}
 
 pub fn run(args: Vec<String>) -> Result<u8, String> {
     let cli = parse_args(args)?;
@@ -287,5 +330,61 @@ pub fn run(args: Vec<String>) -> Result<u8, String> {
         println!("{} frames exportados en {}", count, dir.display());
         return Ok(0);
     }
-    window::run(cli)
+    run_window(cli)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(list: &[&str]) -> Vec<String> {
+        list.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn parsea_flags_de_ventana_y_humo() {
+        let cli = parse_args(args(&["--fullscreen", "--frames", "30"])).expect("flags válidos");
+        assert!(cli.fullscreen);
+        assert_eq!(cli.frames, Some(30));
+        assert!(!cli.selftest);
+
+        let cli = parse_args(args(&[])).expect("por defecto");
+        assert!(!cli.fullscreen);
+        assert_eq!(cli.frames, None);
+        assert!(cli.window);
+    }
+
+    #[test]
+    fn rechaza_frames_invalidos_y_opciones_desconocidas() {
+        assert!(parse_args(args(&["--frames"])).is_err());
+        assert!(parse_args(args(&["--frames", "0"])).is_err());
+        assert!(parse_args(args(&["--frames", "-3"])).is_err());
+        assert!(parse_args(args(&["--frames", "abc"])).is_err());
+        assert!(parse_args(args(&["--inventada"])).is_err());
+    }
+
+    #[test]
+    fn parsea_rutas_y_demo() {
+        let cli = parse_args(args(&[
+            "--demo",
+            "offline",
+            "--ctl",
+            "/usr/local/bin/emustreamctl",
+            "--assets",
+            "assets",
+            "--games",
+            "juegos.json",
+            "--queue-dir",
+            "cola",
+        ]))
+        .expect("flags con valor");
+        assert_eq!(cli.demo, DemoMode::Offline);
+        assert_eq!(
+            cli.ctl.as_deref(),
+            Some(Path::new("/usr/local/bin/emustreamctl"))
+        );
+        assert_eq!(cli.assets.as_deref(), Some(Path::new("assets")));
+        assert_eq!(cli.games.as_deref(), Some(Path::new("juegos.json")));
+        assert_eq!(cli.queue_dir.as_deref(), Some(Path::new("cola")));
+    }
 }
