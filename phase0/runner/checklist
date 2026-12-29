@@ -1,0 +1,514 @@
+#!/usr/bin/env bash
+# runner/checklist - orquesta la fase 0 y genera la tabla de aceptacion.
+#
+# Ejecuta las comprobaciones como subprocesos (cada una escribe su fila en
+# results.tsv) y al final produce results/checklist-<run>.md con:
+#   - la tabla del spec (prueba, como, pasa si, resultado)
+#   - los criterios de aceptacion
+#   - los detalles y fallos
+#   - advertencias operativas
+#
+# Uso tipico (en la Pi, como usuario con grupo input):
+#   bash runner/checklist --host 192.168.1.50 --appid 0 \
+#     --wol-method wired --wol-mac AA:BB:CC:DD:EE:FF --wol-ip 192.168.1.50
+#
+# El emulador de 15 min por configuracion es la parte larga: se incluye con
+# --with-emulators (o --stage all). Sin eso, el checklist deja esa fila SKIP
+# y el estado final es INCOMPLETO, que es lo correcto: no se declara aprobado
+# lo que no se ejecuto.
+#
+# En --dry-run solo muestra el plan y no ejecuta streams, cargas ni apagados.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+PHASE0_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
+# shellcheck source=../common.sh
+source "$PHASE0_DIR/common.sh"
+
+STAGES_DEFAULT="preflight power controller moonlight wol"
+STAGES_WANTED=" $STAGES_DEFAULT "
+EMU_SYSTEM="both"
+EMU_BITS="both"
+EMU_DURATION=900
+EMU_ROM=""
+EMU_BIOS=""
+POWER_STRESS=300
+POWER_INTERVAL=5
+CONTROLLER_TIMEOUT=20
+CONTROLLER_RECONNECT_TIMEOUT=90
+ML_MODE="auto"
+ML_DURATION=300
+ML_INTERVAL=5
+ML_HOST=""
+ML_APPID=""
+ML_PLAYABLE_CONFIRMED=0
+ML_AUDIO_CONFIRMED=0
+WOL_METHOD="wired"
+WOL_MAC=""
+WOL_IP=""
+WOL_INTERFACE="eth0"
+WOL_ATTEMPTS=5
+WOL_WAIT=30
+OUT_DIR="$PHASE0_DIR/results"
+QUICK=0
+
+usage() {
+  cat <<EOF
+runner/checklist - orquesta la fase 0 y genera la tabla de aceptacion.
+
+Uso:
+  bash runner/checklist [opciones]
+
+Etapas (por defecto: preflight,power,controller,moonlight,wol):
+  --stage a,b,c      Ejecuta solo esas etapas. 'all' incluye emulators.
+  --skip a,b         Excluye etapas.
+  --with-emulators   Añade la etapa de emuladores (N64/PS1, 15 min por sesion).
+  --quick            Modo humo: sin carga de potencia, emuladores fuera,
+                     Moonlight 120s. No es criterio de aceptacion.
+
+Emuladores:
+  --emu-system n64|ps1|both   (por defecto both)
+  --emu-bits 32|64|both       (por defecto both)
+  --emu-duration SEGUNDOS     (por defecto 900 = 15 min)
+  --rom RUTA                  ROM obligatoria para la ejecucion real.
+  --bios RUTA                 BIOS de PS1 (obligatoria para PS1; no se distribuye).
+
+Potencia y mando:
+  --power-stress SEGUNDOS     Carga CPU en check_power (por defecto 300; 0 = no).
+  --power-interval SEGUNDOS   Periodo de medida (por defecto 5).
+  --controller-timeout S      Tiempo por boton (por defecto 20).
+  --controller-reconnect-timeout S  (por defecto 90).
+
+Moonlight:
+  --host IP|NOMBRE           Portatile con Sunshine (obligatorio para la etapa).
+  --appid ID|NOMBRE          App en Sunshine (obligatorio para la etapa).
+  --ml-mode qt|embedded|auto (por defecto auto: Qt y fallback Embedded/fkms).
+  --moonlight-duration S     (por defecto 300).
+  --playable-confirmed       El operador ya confirmo que fue jugable.
+  --audio-confirmed          El operador ya confirmo audio continuo.
+
+Wake-on-LAN (una pasada por metodo; repite con wifi para la segunda fila):
+  --wol-method wired|wifi    (por defecto wired)
+  --wol-mac AA:BB:CC:DD:EE:FF
+  --wol-ip IP                IP del portatile.
+  --wol-interface IFACE      Interface para etherwake (por defecto eth0).
+  --wol-attempts N           Intenciones de encendido (por defecto 5).
+  --wol-wait SEGUNDOS        Espera a que responda tras cada paquete (30).
+
+Otras:
+  --out DIR                  Directorio de resultados (por defecto phase0/results).
+  --dry-run                  Plan solo; no ejecuta ni apaga nada.
+  --yes, -y                 No pregunta (la etapa de emuladores larga y WoL
+                            siguen pidiendo operador cuando no haya terminal).
+  --help, -h                 Esta ayuda.
+
+Resultados:
+  results/results.tsv        Filas timestamp/estado/comprobacion/detalle.
+  results/checklist-<run>.md Tabla del spec, criterios, fallos y advertencias.
+  results/stage-<etapa>.log  Salida de cada script.
+EOF
+}
+
+while (( $# > 0 )); do
+  case "$1" in
+    --stage) [[ $# -ge 2 ]] || { printf 'Falta el valor de --stage\n' >&2; exit 2; }
+    if [[ "$2" == "all" ]]; then
+      STAGES_WANTED=" preflight power controller moonlight wol emulators "
+    else
+      STAGES_WANTED=" $(tr ',' ' ' <<<"$2") "
+    fi
+    shift 2 ;;
+    --skip) [[ $# -ge 2 ]] || { printf 'Falta el valor de --skip\n' >&2; exit 2; }; for s in $(tr ',' ' ' <<<"$2"); do STAGES_WANTED=" ${STAGES_WANTED// *$s* / } "; done; shift 2 ;;
+    --with-emulators) STAGES_WANTED="$STAGES_WANTED emulators "; shift ;;
+    --quick) QUICK=1; STAGES_WANTED=" preflight power controller moonlight wol "; POWER_STRESS=0; ML_DURATION=120; shift ;;
+    --emu-system) [[ $# -ge 2 ]] || { printf 'Falta el valor de --emu-system\n' >&2; exit 2; }; EMU_SYSTEM="$2"; shift 2 ;;
+    --emu-bits) [[ $# -ge 2 ]] || { printf 'Falta el valor de --emu-bits\n' >&2; exit 2; }; EMU_BITS="$2"; shift 2 ;;
+    --emu-duration) [[ $# -ge 2 ]] || { printf 'Falta el valor de --emu-duration\n' >&2; exit 2; }; EMU_DURATION="$2"; shift 2 ;;
+    --rom) [[ $# -ge 2 ]] || { printf 'Falta el valor de --rom\n' >&2; exit 2; }; EMU_ROM="$2"; shift 2 ;;
+    --bios) [[ $# -ge 2 ]] || { printf 'Falta el valor de --bios\n' >&2; exit 2; }; EMU_BIOS="$2"; shift 2 ;;
+    --power-stress) [[ $# -ge 2 ]] || { printf 'Falta el valor de --power-stress\n' >&2; exit 2; }; POWER_STRESS="$2"; shift 2 ;;
+    --power-interval) [[ $# -ge 2 ]] || { printf 'Falta el valor de --power-interval\n' >&2; exit 2; }; POWER_INTERVAL="$2"; shift 2 ;;
+    --controller-timeout) [[ $# -ge 2 ]] || { printf 'Falta el valor de --controller-timeout\n' >&2; exit 2; }; CONTROLLER_TIMEOUT="$2"; shift 2 ;;
+    --controller-reconnect-timeout) [[ $# -ge 2 ]] || { printf 'Falta el valor de --controller-reconnect-timeout\n' >&2; exit 2; }; CONTROLLER_RECONNECT_TIMEOUT="$2"; shift 2 ;;
+    --host) [[ $# -ge 2 ]] || { printf 'Falta el valor de --host\n' >&2; exit 2; }; ML_HOST="$2"; shift 2 ;;
+    --appid) [[ $# -ge 2 ]] || { printf 'Falta el valor de --appid\n' >&2; exit 2; }; ML_APPID="$2"; shift 2 ;;
+    --ml-mode) [[ $# -ge 2 ]] || { printf 'Falta el valor de --ml-mode\n' >&2; exit 2; }; ML_MODE="$2"; shift 2 ;;
+    --moonlight-duration) [[ $# -ge 2 ]] || { printf 'Falta el valor de --moonlight-duration\n' >&2; exit 2; }; ML_DURATION="$2"; shift 2 ;;
+    --playable-confirmed) ML_PLAYABLE_CONFIRMED=1; shift ;;
+    --audio-confirmed) ML_AUDIO_CONFIRMED=1; shift ;;
+    --wol-method) [[ $# -ge 2 ]] || { printf 'Falta el valor de --wol-method\n' >&2; exit 2; }; WOL_METHOD="$2"; shift 2 ;;
+    --wol-mac) [[ $# -ge 2 ]] || { printf 'Falta el valor de --wol-mac\n' >&2; exit 2; }; WOL_MAC="$2"; shift 2 ;;
+    --wol-ip) [[ $# -ge 2 ]] || { printf 'Falta el valor de --wol-ip\n' >&2; exit 2; }; WOL_IP="$2"; shift 2 ;;
+    --wol-interface) [[ $# -ge 2 ]] || { printf 'Falta el valor de --wol-interface\n' >&2; exit 2; }; WOL_INTERFACE="$2"; shift 2 ;;
+    --wol-attempts) [[ $# -ge 2 ]] || { printf 'Falta el valor de --wol-attempts\n' >&2; exit 2; }; WOL_ATTEMPTS="$2"; shift 2 ;;
+    --wol-wait) [[ $# -ge 2 ]] || { printf 'Falta el valor de --wol-wait\n' >&2; exit 2; }; WOL_WAIT="$2"; shift 2 ;;
+    --out) [[ $# -ge 2 ]] || { printf 'Falta el valor de --out\n' >&2; exit 2; }; OUT_DIR="$2"; shift 2 ;;
+    --dry-run) DRY_RUN=1; shift ;;
+    --yes|-y) ASSUME_YES=1; shift ;;
+    --help|-h) usage; exit 0 ;;
+    *) printf 'Opcion no reconocida: %s\n\n' "$1" >&2; usage >&2; exit 2 ;;
+  esac
+done
+
+case "$EMU_SYSTEM" in n64|ps1|both) ;; *) printf '--emu-system invalido\n' >&2; exit 2 ;; esac
+case "$EMU_BITS" in 32|64|both) ;; *) printf '--emu-bits invalido\n' >&2; exit 2 ;; esac
+case "$ML_MODE" in qt|embedded|auto) ;; *) printf '--ml-mode invalido\n' >&2; exit 2 ;; esac
+case "$WOL_METHOD" in wired|wifi) ;; *) printf '--wol-method invalido (usa wired o wifi)\n' >&2; exit 2 ;; esac
+for v in "$EMU_DURATION" "$POWER_STRESS" "$POWER_INTERVAL" "$CONTROLLER_TIMEOUT" "$CONTROLLER_RECONNECT_TIMEOUT" "$ML_DURATION" "$ML_INTERVAL" "$WOL_ATTEMPTS" "$WOL_WAIT"; do
+  [[ "$v" =~ ^[0-9]+$ ]] || { printf "Los valores numericos deben ser enteros (hay '%s')\n" "$v" >&2; exit 2; }
+done
+if [[ -n "$WOL_MAC" ]] && ! valid_mac "$WOL_MAC"; then printf '--wol-mac no es una MAC valida\n' >&2; exit 2; fi
+if [[ -n "$WOL_IP" ]] && ! [[ "$WOL_IP" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+  printf '--wol-ip no es una IPv4 valida\n' >&2; exit 2
+fi
+
+# Directorio de resultados compartido por el runner y los hijos.
+mkdir -p "$OUT_DIR" 2>/dev/null || { printf 'No puedo crear $OUT_DIR: %s\n' "$OUT_DIR" >&2; exit 2; }
+export RESULTS_DIR="$OUT_DIR"
+export RESULTS_TSV="$OUT_DIR/results.tsv"
+export LOG_FILE="$OUT_DIR/phase0-$RUN_ID.log"
+: >>"$LOG_FILE" 2>/dev/null || true
+: >>"$RESULTS_TSV" 2>/dev/null || true
+
+init_runtime "runner/checklist"
+export RUN_ID RESULTS_DIR RESULTS_TSV LOG_FILE
+log INFO "etapas requeridas:$STAGES_WANTED quick=$QUICK emu=$EMU_SYSTEM/$EMU_BITS/${EMU_DURATION}s power_stress=$POWER_STRESS"
+
+# ---------------------------------------------------------------------------
+# Utilidades
+# ---------------------------------------------------------------------------
+
+tsv_counts() {
+  awk -F'\t' '
+    $2 != "SUMMARY" { c[$2]++ }
+    END { printf "%d %d %d %d %d", c["PASS"]+0, c["FAIL"]+0, c["WARN"]+0, c["SKIP"]+0, c["DRYRUN"]+0 }
+  ' "$RESULTS_TSV" 2>/dev/null || printf '0 0 0 0 0'
+}
+
+# status_for REGEX -> peor estado de las filas cuya comprobacion coincide.
+status_for() {
+  local pattern="$1" st status="" detail=""
+  [[ -r "$RESULTS_TSV" ]] || { printf 'NO EJECUTADO'; return; }
+  while IFS=$'\t' read -r _st st check detail; do
+    [[ "$st" == "SUMMARY" ]] && continue
+    if [[ "$check" =~ $pattern ]]; then
+      case "$st" in
+        FAIL) status="FAIL"; break ;;
+        WARN) [[ "$status" != "FAIL" ]] && status="WARN" ;;
+        SKIP|DRYRUN) [[ -z "$status" ]] && status="$st" ;;
+        PASS) [[ -z "$status" ]] && status="PASS" ;;
+      esac
+    fi
+  done < "$RESULTS_TSV"
+  printf '%s' "${status:-NO EJECUTADO}"
+}
+
+run_child() {
+  local name="$1" log rc=0
+  log="$RESULTS_DIR/stage-${name}.log"
+  if (( DRY_RUN == 1 )); then
+    _dryrun "etapa:$name" "ejecutaria: $*"
+    return 0
+  fi
+  log INFO "=== etapa $name: $*"
+  bash "$@" >"$log" 2>&1 || rc=$?
+  cat "$log"
+  if (( rc == 0 )); then
+    _pass "etapa:$name" "codigo 0 (log: $log)"
+  else
+    _fail "etapa:$name" "codigo $rc (log: $log)"
+  fi
+  return "$rc"
+}
+
+# ---------------------------------------------------------------------------
+# Etapas
+# ---------------------------------------------------------------------------
+
+stage_preflight() {
+  local ok=1 f t
+  for f in check_power.sh check_controller.sh check_moonlight.sh check_emulators.sh; do
+    if [[ ! -f "$PHASE0_DIR/$f" ]]; then
+      _fail "preflight:archivo:$f" "no existe $PHASE0_DIR/$f"
+      ok=0
+      continue
+    fi
+    if bash -n "$PHASE0_DIR/$f" 2>/dev/null; then
+      _pass "preflight:sintex:$f" "bash -n OK"
+    else
+      _fail "preflight:sintex:$f" "bash -n falla; revisa el script"
+      ok=0
+    fi
+  done
+  if bash -n "${BASH_SOURCE[0]}" 2>/dev/null; then
+    _pass "preflight:sintex:runner" "bash -n OK"
+  else
+    _fail "preflight:sintex:runner" "bash -n falla en el runner"
+    ok=0
+  fi
+  for t in awk sed grep date; do
+    if have "$t"; then _pass "preflight:cmd:$t" "$(command -v "$t")"
+    else _fail "preflight:cmd:$t" "falta $t"; ok=0; fi
+  done
+  if mkdir -p "$OUT_DIR" && [[ -w "$OUT_DIR" ]]; then
+    _pass "preflight:resultados" "$OUT_DIR es escribible"
+  else
+    _fail "preflight:resultados" "$OUT_DIR no existe o no es escribible"
+    ok=0
+  fi
+  have vcgencmd || _warn "preflight:vcgencmd" "no hay vcgencmd: la termica/throttling solo se medira en la Pi"
+  have evtest || _warn "preflight:evtest" "no hay evtest: la prueba de mando fallara en este equipo"
+  have moonlight || _warn "preflight:moonlight" "no hay moonlight: la prueba de streaming fallara en este equipo"
+  have etherwake || have wakeonlan || _warn "preflight:wol" "no hay etherwake ni wakeonlan: la prueba WoL fallara"
+  return $(( ok == 1 ? 0 : 1 ))
+}
+
+stage_power() {
+  local -a args=(--stress "$POWER_STRESS" --interval "$POWER_INTERVAL")
+  run_child power "$PHASE0_DIR/check_power.sh" "${args[@]}"
+}
+
+stage_controller() {
+  local -a args=(--timeout "$CONTROLLER_TIMEOUT" --reconnect-timeout "$CONTROLLER_RECONNECT_TIMEOUT")
+  run_child controller "$PHASE0_DIR/check_controller.sh" "${args[@]}"
+}
+
+stage_moonlight() {
+  local -a args
+  if [[ -z "$ML_HOST" || -z "$ML_APPID" ]]; then
+    _skip "moonlight:preflight" "falta --host/--appid: sin Sunshine en el portatile no hay streaming que probar (ver docs/RUNBOOK.md)"
+    return 0
+  fi
+  args=(--host "$ML_HOST" --appid "$ML_APPID" --mode "$ML_MODE" --duration "$ML_DURATION" --interval "$ML_INTERVAL")
+  if (( ML_PLAYABLE_CONFIRMED == 1 )); then args+=(--playable-confirmed); fi
+  if (( ML_AUDIO_CONFIRMED == 1 )); then args+=(--audio-confirmed); fi
+  run_child moonlight "$PHASE0_DIR/check_moonlight.sh" "${args[@]}"
+}
+
+wol_send() {
+  local mac="$1" iface="$2"
+  if have etherwake; then
+    etherwake -i "$iface" "$mac" >/dev/null 2>&1
+  elif have wakeonlan; then
+    wakeonlan "$mac" >/dev/null 2>&1
+  else
+    return 1
+  fi
+}
+
+wol_reachable() {
+  ping -c1 -W2 "$WOL_IP" >/dev/null 2>&1
+}
+
+stage_wol() {
+  local mac="$WOL_MAC" ip="$WOL_IP" iface="$WOL_INTERFACE" method="$WOL_METHOD"
+  local i ok=0 tool=""
+
+  if [[ -z "$mac" || -z "$ip" ]]; then
+    _skip "wol:preflight" "falta --wol-mac/--wol-ip; el encendido remoto se prueba con: bash runner/checklist --stage wol --wol-method wired --wol-mac MAC --wol-ip IP"
+    return 0
+  fi
+  if [[ "$method" == "wired" ]] && ! have etherwake && ! have wakeonlan; then
+    _fail "wol:herramienta" "no hay etherwake ni wakeonlan; instala uno (sudo apt install etherwake)"
+    return 1
+  fi
+  if [[ "$method" == "wifi" ]] && ! have wakeonlan; then
+    _fail "wol:herramienta" "para WiFi hace falta wakeonlan (sudo apt install wakeonlan); etherwake es para cable"
+    return 1
+  fi
+  if [[ "$method" == "wired" ]] && have etherwake && [[ ! -d "/sys/class/net/$iface" ]]; then
+    _fail "wol:interface" "no existe la interfaz $iface; usa --wol-interface (lista: ls /sys/class/net)"
+    return 1
+  fi
+
+  log INFO "WoL $method a $ip con MAC $mac; $WOL_ATTEMPTS intentos, espera ${WOL_WAIT}s tras cada paquete"
+  for ((i=1; i<=WOL_ATTEMPTS; i++)); do
+    log INFO "intento $i/$WOL_ATTEMPTS: apaga el portatile (tapa cerrada, apagado completo, no suspensión) y pulsa Enter"
+    if [[ ! -t 0 ]]; then
+      _skip "wol:$method:interactivo" "sin terminal: un operador debe apagar y encender el portatile a mano"
+      return 0
+    fi
+    read -r _ || true
+    if ! wol_send "$mac" "$iface"; then
+      _fail "wol:$method:envio" "no se pudo enviar el magic packet (etherwake/wakeonlan)"
+      return 1
+    fi
+    sleep "$WOL_WAIT"
+    if wol_reachable; then
+      ok=$((ok + 1))
+      _pass "wol:$method:intentos" "intento $i: $ip respondio tras el encendido (${ok}/$WOL_ATTEMPTS)"
+    else
+      _warn "wol:$method:intentos" "intento $i: paquete enviado pero $ip no respondio en ${WOL_WAIT}s"
+    fi
+  done
+
+  if (( ok == WOL_ATTEMPTS )); then
+    _pass "wol:$method" "$ok/$WOL_ATTEMPTS encendidos desde apagado con la tapa cerrada"
+  elif [[ "$method" == "wifi" ]]; then
+    _warn "wol:$method" "$ok/$WOL_ATTEMPTS; el spec dice que si falla el WiFi se descarta y se queda con cable o suspension"
+  else
+    _fail "wol:$method" "$ok/$WOL_ATTEMPTS; revisa BIOS WoL, cable, fuente y que no haya sido suspensen"
+  fi
+  return 0
+}
+
+stage_emulators() {
+  local -a args=(--system "$EMU_SYSTEM" --bits "$EMU_BITS" --duration "$EMU_DURATION")
+  local sessions=1 mins=""
+  [[ -n "$EMU_ROM" ]] && args+=(--rom "$EMU_ROM")
+  [[ -n "$EMU_BIOS" ]] && args+=(--bios "$EMU_BIOS")
+
+  if [[ "$EMU_SYSTEM" == "both" ]]; then sessions=$((sessions * 2)); fi
+  if [[ "$EMU_BITS" == "both" ]]; then sessions=$((sessions * 2)); fi
+  mins=$(( sessions * EMU_DURATION / 60 ))
+  if (( mins < 1 )); then mins=1; fi
+
+  if (( EMU_DURATION < 900 )); then
+    _warn "emulators:duracion" "duracion ${EMU_DURATION}s < 900s: no cumple el criterio de 15 min; es una prueba humo"
+  fi
+  log INFO "emuladores: $sesiones sesiones x ${EMU_DURATION}s (~$mins min), sistema=$EMU_SYSTEM bits=$EMU_BITS"
+  if [[ -z "$EMU_ROM" ]] && (( DRY_RUN == 0 )); then
+    _skip "emulators:rom" "falta --rom (y --bios para PS1): sin medio no hay sesion que ejecutar"
+    return 0
+  fi
+
+  if (( ASSUME_YES == 0 )); then
+    if [[ ! -t 0 ]]; then
+      _skip "emulators:confirm" "sin terminal y sin --yes: no se arranca una prueba de $((mins * 60))s sin confirmacion"
+      return 0
+    fi
+    local ans=""
+    printf 'Vas a ejecutar %s sesiones de %ss (~%s min). Continua? [s/n] ' "$sessions" "$EMU_DURATION" "$mins"
+    read -r ans || true
+    case "${ans,,}" in
+      s|si|yes|y) ;;
+      *) _skip "emulators:confirm" "omitido por el operador"; return 0 ;;
+    esac
+  fi
+  run_child emulators "$PHASE0_DIR/check_emulators.sh" "${args[@]}"
+}
+
+# ---------------------------------------------------------------------------
+# Resumen
+# ---------------------------------------------------------------------------
+
+md_escape() {
+  printf '%s' "${1//|/\\|}"
+}
+
+write_summary() {
+  local md="$OUT_DIR/checklist-$RUN_ID.md"
+  local state="COMPLETO" pc fc wc sc dc
+  read -r pc fc wc sc dc <<<"$(tsv_counts)"
+  if (( fc > 0 )); then
+    state="CON FALLOS"
+  elif (( sc + dc > 0 )); then
+    state="INCOMPLETO (hay SKIP o DRYRUN)"
+  fi
+
+  {
+    printf '# Checklist de fase 0 - %s\n\n' "$RUN_ID"
+    printf '%s\n' "- Fecha (UTC): $(now_iso)"
+    printf '%s\n' "- Host: $(hostname 2>/dev/null || echo desconocido)"
+    printf '%s\n' "- Modo: $( ((DRY_RUN == 1)) && echo 'dry-run (plan, sin ejecutar)' || echo 'ejecucion real' )"
+    printf '%s\n' "- Resultado global: **$state**"
+    printf '%s\n' "- Etapas solicitadas: $(printf '%s' "$STAGES_WANTED" | tr -s ' ' ' ' | sed 's/^ //; s/ $//')"
+
+    printf '## Tabla del spec (fase 0)\n\n'
+    printf '| Prueba | Como (spec) | Pasa si (spec) | Resultado de este kit |\n'
+    printf '| --- | --- | --- | --- |\n'
+    printf '| N64 y PS1 | RetroArch en 32 y 64 bits; PCSX-ReARMed para PS1; 15 min a velocidad normal sin cortes de audio | 15 min, velocidad normal, sin cortes de audio, <60 C y throttled 0x0 | **%s** |\n' "$(status_for '^(prereq:(n64|ps1)|core:(n64|ps1)|(n64|ps1)-[0-9]+|medio:(n64|ps1))')"
+    printf '| Temperatura y corriente | vcgencmd measure_temp y vcgencmd get_throttled | <60 C y 0x0 | **%s** |\n' "$(status_for '^(temperatura:|throttled:|carga$|kernel:alimentacion|hardware:)')"
+    printf '| Moonlight | Moonlight Qt contra Sunshine (solo prueba), 720p60 H.264; si falla, Embedded con fkms | Jugable, RAM suficiente y vuelta limpia | **%s** |\n' "$(status_for '^moonlight|^pareo|^host:alcanzable')"
+    printf '| Encendido por cable | Wake-on-LAN en BIOS y Pop!_OS; sudo etherwake -i eth0 <MAC> | 5 de 5 desde apagado, con tapa cerrada | **%s** |\n' "$(status_for '^wol:wired$')"
+    printf '| Encendido por WiFi | La misma prueba sin cable | Si falla, se descarta | **%s** |\n' "$(status_for '^wol:wifi$')"
+    printf '| Mando | evtest | Responden todos los botones y reconecta | **%s** |\n' "$(status_for '^(boton|eje|reconexion|dispositivo|permisos:input)')"
+    printf '\nNota: la fila de emuladores queda NO EJECUTADO/SKIP si no se paso --with-emulators o se omitio la sesion.\n\n'
+
+    printf '## Criterios de aceptacion\n\n'
+    printf '1. N64 y PS1 en RetroArch 32 y 64 bits y PCSX-ReARMed: 15 min por configuracion a velocidad normal, sin cortes de audio, <60 C y throttled 0x0.\n'
+    printf '2. Temperatura <60 C y get_throttled = 0x0 en reposo y durante carga; sin under-voltage en el kernel.\n'
+    printf '3. Moonlight Qt a 720p60 H.264 jugable, con RAM libre suficiente y salida limpia; si falla, Embedded con fkms tambien debe superar la prueba.\n'
+    printf '4. Wake-on-LAN 5/5 desde apagado con tapa cerrada por cable; por WiFi, si falla se descarta y se documenta la alternativa.\n'
+    printf '5. Mando: todos los botones/ejes que el mando expongan responden en evtest y reconecta tras desconectar/reconectar.\n'
+    printf '6. Ningun FAIL: los WARN se documentan y se decide si aceptables; los SKIP/DRYRUN significan no verificado.\n\n'
+
+    printf '## Resultados detallados\n\n'
+    printf '| Estado | Comprobacion | Detalle |\n| --- | --- | --- |\n'
+    if [[ -r "$RESULTS_TSV" ]]; then
+      while IFS=$'\t' read -r _ts st check detail; do
+        [[ "$st" == "SUMMARY" ]] && continue
+        printf '| %s | %s | %s |\n' "$st" "$(md_escape "$check")" "$(md_escape "${detail:-}")"
+      done < "$RESULTS_TSV"
+    else
+      printf '| - | sin resultados.tsv | - |\n'
+    fi
+    printf '\n## Fallos y advertencias\n\n'
+    local any=0
+    while IFS=$'\t' read -r _ts st check detail; do
+      case "$st" in
+        FAIL|WARN|SKIP|DRYRUN)
+          any=1
+          printf '%s\n' "- **$st** $check: ${detail:-}"
+          ;;
+      esac
+    done < "$RESULTS_TSV"
+    if (( any == 0 )); then
+      printf '%s\n' '- Ninguno.'
+    fi
+    printf '\n## Advertencias operativas\n\n'
+    printf '%s\n' '- No redistribuyas juegos ni BIOS: la imagen no los incluye y no se descargan sin licencia.'
+    printf '%s\n' '- Los respaldos de guardados van solo al PC de administracion, nunca al portatile.'
+    printf '%s\n' '- El portatile es de uso diario: no toques la sesion de s7 ni sus archivos; con la tapa cerrada vigila la temperatura.'
+    printf '%s\n' '- Los avisos se sanitizan antes de enviar (contrasenas, claves WiFi, tokens); no los pongas en este repo.'
+    printf '%s\n' '- No abras puertos en el router y no uses la WAN para el panel; todo es LAN.'
+    printf '%s\n' '- Un SKIP o DRYRUN no es una aprobacion: la fase 0 queda INCOMPLETO hasta ejecutarlo en hardware.'
+    printf '%s\n' '- Los scripts no se ejecutan en este equipo de desarrollo: no hay Pi ni portatile conectados.'
+
+    printf '## Proximo paso\n\n'
+    printf '1. Corrige los FAIL con las notas de runbook/decisiones y repite la etapa.\n'
+    printf '2. Ejecuta la etapa de emuladores con --with-emulators y --rom/--bios para el criterio de 15 min.\n'
+    printf '3. Repite WoL por cable y por WiFi (dos pasadas) y anota el resultado en el libro de incidencias.\n'
+    printf '4. Firma la conformidad de s7 (preparacion) y Ella (uso diario) en docs/PHASE0.md.\n'
+  } >"$md"
+
+  printf '\nResultados: PASS=%d FAIL=%d WARN=%d SKIP=%d DRYRUN=%d\n' "$pc" "$fc" "$wc" "$sc" "$dc"
+  printf 'Markdown: %s\n' "$md"
+  printf 'ESTADO: %s\n' "$state"
+  if (( fc > 0 )); then
+    exit 1
+  fi
+  if (( sc + dc > 0 )); then
+    exit 0
+  fi
+  exit 0
+}
+
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
+
+if [[ -z "${STAGES_WANTED// /}" ]]; then
+  printf 'No hay etapas seleccionadas; usa --stage o --with-emulators\n' >&2
+  exit 2
+fi
+
+if ! stage_preflight; then
+  log ERROR "preflight fallo: no se ejecutan etapas"
+  write_summary
+  exit 1
+fi
+
+for stage in power controller moonlight wol emulators; do
+  if [[ ",$STAGES_WANTED," == *",$stage,"* || "$STAGES_WANTED" == *" $stage "* ]]; then
+    case "$stage" in
+      power) stage_power || true ;;
+      controller) stage_controller || true ;;
+      moonlight) stage_moonlight || true ;;
+      wol) stage_wol || true ;;
+      emulators) stage_emulators || true ;;
+    esac
+  fi
+done
+
+write_summary

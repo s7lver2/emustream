@@ -1,0 +1,5 @@
+/target/
+/gen/
+data/mock_state.json
+data/ui_state.json
+data/*.corrupt

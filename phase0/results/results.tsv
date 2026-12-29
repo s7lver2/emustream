@@ -1,0 +1,163 @@
+2026-12-26T13:34:37Z	DRYRUN	hardware:pi	leeria /proc/device-tree/model y uname -m
+2026-12-26T13:34:37Z	DRYRUN	dependencia:vcgencmd	ejecutaria vcgencmd measure_temp y vcgencmd get_throttled
+2026-12-26T13:34:38Z	DRYRUN	temperatura:reposo	compararia la medida contra 60C
+2026-12-26T13:34:38Z	DRYRUN	throttled:reposo	compararia get_throttled contra 0x0 y decodificaria los bits
+2026-12-26T13:34:38Z	DRYRUN	carga	ejecutaria 0 trabajadores durante 0s y mediria cada 5s
+2026-12-26T13:34:38Z	DRYRUN	kernel:alimentacion	revistraria journalctl -k -b bajo-voltage/voltage normalised
+2026-12-26T13:34:38Z	SUMMARY	resultado	PASS=0 FAIL=0 WARN=0 SKIP=0 DRYRUN=6
+2026-12-26T13:35:44Z	DRYRUN	dependencia:evtest	falta evtest; en ejecucion real instala 'sudo apt install evtest'
+2026-12-26T13:35:44Z	SUMMARY	resultado	PASS=0 FAIL=0 WARN=0 SKIP=0 DRYRUN=1
+2026-12-26T13:35:45Z	WARN	dispositivos	no se encontro ningun dispositivo con ejes y botones (evdev). Conecta el mando y vuelve a intentar
+2026-12-26T13:35:45Z	SUMMARY	resultado	PASS=0 FAIL=0 WARN=1 SKIP=0 DRYRUN=0
+2026-12-26T13:37:44Z	PASS	parametros	host=192.168.1.50 appid=0 60fps 1280x720 20000kbps
+2026-12-26T13:37:44Z	DRYRUN	dependencia:qt	no esta instalado (moonlight); en ejecucion real lo instalarias
+2026-12-26T13:37:44Z	DRYRUN	dependencia:embedded	no esta instalado (moonlight-embedded); en ejecucion real lo instalarias
+2026-12-26T13:37:44Z	DRYRUN	stream-qt	ejecutaria: moonlight stream 192.168.1.50 0 --fps 60 --bitrate 20000  durante 300s y mediria temp/throttled/RAM
+2026-12-26T13:37:44Z	DRYRUN	stream-embedded	ejecutaria: moonlight-embedded  con config /etc/moonlight/moonlight.conf si Qt falla
+2026-12-26T13:37:44Z	DRYRUN	pareo	ejecutaria 'moonlight pair 192.168.1.50' si no esta pareado
+2026-12-26T13:37:44Z	SUMMARY	resultado	PASS=1 FAIL=0 WARN=0 SKIP=0 DRYRUN=5
+2026-12-26T13:38:53Z	DRYRUN	dependencia:evtest	falta evtest; en ejecucion real instala 'sudo apt install evtest'
+2026-12-26T13:38:53Z	SUMMARY	resultado	PASS=0 FAIL=0 WARN=0 SKIP=0 DRYRUN=1
+2026-12-26T13:39:51Z	PASS	preflight:sintex:check_power.sh	bash -n OK
+2026-12-26T13:39:51Z	PASS	preflight:sintex:check_controller.sh	bash -n OK
+2026-12-26T13:39:51Z	PASS	preflight:sintex:check_moonlight.sh	bash -n OK
+2026-12-26T13:39:51Z	PASS	preflight:sintex:check_emulators.sh	bash -n OK
+2026-12-26T13:39:51Z	PASS	preflight:sintex:runner	bash -n OK
+2026-12-26T13:39:51Z	PASS	preflight:cmd:awk	/usr/bin/awk
+2026-12-26T13:39:51Z	PASS	preflight:cmd:sed	/usr/bin/sed
+2026-12-26T13:39:51Z	PASS	preflight:cmd:grep	/usr/bin/grep
+2026-12-26T13:39:51Z	PASS	preflight:cmd:date	/usr/bin/date
+2026-12-26T13:39:51Z	PASS	preflight:resultados	/e/emustream/phase0/results es escribible
+2026-12-26T13:39:51Z	WARN	preflight:vcgencmd	no hay vcgencmd: la termica/throttling solo se medira en la Pi
+2026-12-26T13:39:51Z	WARN	preflight:evtest	no hay evtest: la prueba de mando fallara en este equipo
+2026-12-26T13:39:51Z	WARN	preflight:moonlight	no hay moonlight: la prueba de streaming fallara en este equipo
+2026-12-26T13:39:52Z	WARN	preflight:wol	no hay etherwake ni wakeonlan: la prueba WoL fallara
+2026-12-26T13:42:01Z	PASS	preflight:sintex:check_power.sh	bash -n OK
+2026-12-26T13:42:01Z	PASS	preflight:sintex:check_controller.sh	bash -n OK
+2026-12-26T13:42:01Z	PASS	preflight:sintex:check_moonlight.sh	bash -n OK
+2026-12-26T13:42:01Z	PASS	preflight:sintex:check_emulators.sh	bash -n OK
+2026-12-26T13:42:01Z	PASS	preflight:sintex:runner	bash -n OK
+2026-12-26T13:42:02Z	PASS	preflight:cmd:awk	/usr/bin/awk
+2026-12-26T13:42:02Z	PASS	preflight:cmd:sed	/usr/bin/sed
+2026-12-26T13:42:02Z	PASS	preflight:cmd:grep	/usr/bin/grep
+2026-12-26T13:42:02Z	PASS	preflight:cmd:date	/usr/bin/date
+2026-12-26T13:42:02Z	PASS	preflight:resultados	/e/emustream/phase0/results es escribible
+2026-12-26T13:42:02Z	WARN	preflight:vcgencmd	no hay vcgencmd: la termica/throttling solo se medira en la Pi
+2026-12-26T13:42:02Z	WARN	preflight:evtest	no hay evtest: la prueba de mando fallara en este equipo
+2026-12-26T13:42:02Z	WARN	preflight:moonlight	no hay moonlight: la prueba de streaming fallara en este equipo
+2026-12-26T13:42:02Z	WARN	preflight:wol	no hay etherwake ni wakeonlan: la prueba WoL fallara
+2026-12-26T13:42:45Z	PASS	preflight:sintex:check_power.sh	bash -n OK
+2026-12-26T13:42:45Z	PASS	preflight:sintex:check_controller.sh	bash -n OK
+2026-12-26T13:42:45Z	PASS	preflight:sintex:check_moonlight.sh	bash -n OK
+2026-12-26T13:42:46Z	PASS	preflight:sintex:check_emulators.sh	bash -n OK
+2026-12-26T13:42:46Z	PASS	preflight:sintex:runner	bash -n OK
+2026-12-26T13:42:46Z	PASS	preflight:cmd:awk	/usr/bin/awk
+2026-12-26T13:42:46Z	PASS	preflight:cmd:sed	/usr/bin/sed
+2026-12-26T13:42:46Z	PASS	preflight:cmd:grep	/usr/bin/grep
+2026-12-26T13:42:46Z	PASS	preflight:cmd:date	/usr/bin/date
+2026-12-26T13:42:46Z	PASS	preflight:resultados	/e/emustream/phase0/results es escribible
+2026-12-26T13:42:46Z	WARN	preflight:vcgencmd	no hay vcgencmd: la termica/throttling solo se medira en la Pi
+2026-12-26T13:42:46Z	WARN	preflight:evtest	no hay evtest: la prueba de mando fallara en este equipo
+2026-12-26T13:42:46Z	WARN	preflight:moonlight	no hay moonlight: la prueba de streaming fallara en este equipo
+2026-12-26T13:42:46Z	WARN	preflight:wol	no hay etherwake ni wakeonlan: la prueba WoL fallara
+2026-12-26T13:44:29Z	PASS	preflight:sintex:check_power.sh	bash -n OK
+2026-12-26T13:44:29Z	PASS	preflight:sintex:check_controller.sh	bash -n OK
+2026-12-26T13:44:29Z	PASS	preflight:sintex:check_moonlight.sh	bash -n OK
+2026-12-26T13:44:29Z	PASS	preflight:sintex:check_emulators.sh	bash -n OK
+2026-12-26T13:44:29Z	PASS	preflight:sintex:runner	bash -n OK
+2026-12-26T13:44:29Z	PASS	preflight:cmd:awk	/usr/bin/awk
+2026-12-26T13:44:30Z	PASS	preflight:cmd:sed	/usr/bin/sed
+2026-12-26T13:44:30Z	PASS	preflight:cmd:grep	/usr/bin/grep
+2026-12-26T13:44:30Z	PASS	preflight:cmd:date	/usr/bin/date
+2026-12-26T13:44:30Z	PASS	preflight:resultados	/e/emustream/phase0/results es escribible
+2026-12-26T13:44:30Z	WARN	preflight:vcgencmd	no hay vcgencmd: la termica/throttling solo se medira en la Pi
+2026-12-26T13:44:30Z	WARN	preflight:evtest	no hay evtest: la prueba de mando fallara en este equipo
+2026-12-26T13:44:30Z	WARN	preflight:moonlight	no hay moonlight: la prueba de streaming fallara en este equipo
+2026-12-26T13:44:30Z	WARN	preflight:wol	no hay etherwake ni wakeonlan: la prueba WoL fallara
+2026-12-26T13:47:14Z	PASS	preflight:sintex:check_power.sh	bash -n OK
+2026-12-26T13:47:14Z	PASS	preflight:sintex:check_controller.sh	bash -n OK
+2026-12-26T13:47:14Z	PASS	preflight:sintex:check_moonlight.sh	bash -n OK
+2026-12-26T13:47:14Z	PASS	preflight:sintex:check_emulators.sh	bash -n OK
+2026-12-26T13:47:14Z	PASS	preflight:sintex:runner	bash -n OK
+2026-12-26T13:47:14Z	PASS	preflight:cmd:awk	/usr/bin/awk
+2026-12-26T13:47:14Z	PASS	preflight:cmd:sed	/usr/bin/sed
+2026-12-26T13:47:14Z	PASS	preflight:cmd:grep	/usr/bin/grep
+2026-12-26T13:47:14Z	PASS	preflight:cmd:date	/usr/bin/date
+2026-12-26T13:47:14Z	PASS	preflight:resultados	/e/emustream/phase0/results es escribible
+2026-12-26T13:47:15Z	WARN	preflight:vcgencmd	no hay vcgencmd: la termica/throttling solo se medira en la Pi
+2026-12-26T13:47:15Z	WARN	preflight:evtest	no hay evtest: la prueba de mando fallara en este equipo
+2026-12-26T13:47:15Z	WARN	preflight:moonlight	no hay moonlight: la prueba de streaming fallara en este equipo
+2026-12-26T13:47:15Z	WARN	preflight:wol	no hay etherwake ni wakeonlan: la prueba WoL fallara
+2026-12-26T13:57:41Z	DRYRUN	hardware:pi	leeria /proc/device-tree/model y uname -m
+2026-12-26T13:57:41Z	DRYRUN	dependencia:vcgencmd	ejecutaria vcgencmd measure_temp y vcgencmd get_throttled
+2026-12-26T13:57:41Z	DRYRUN	temperatura:reposo	compararia la medida contra 60C
+2026-12-26T13:57:41Z	DRYRUN	throttled:reposo	compararia get_throttled contra 0x0 y decodificaria los bits
+2026-12-26T13:57:41Z	DRYRUN	carga	ejecutaria 0 trabajadores durante 0s y mediria cada 5s
+2026-12-26T13:57:41Z	DRYRUN	kernel:alimentacion	revistraria journalctl -k -b bajo-voltage/voltage normalised
+2026-12-26T13:57:41Z	SUMMARY	resultado	PASS=0 FAIL=0 WARN=0 SKIP=0 DRYRUN=6
+2026-12-26T13:57:42Z	DRYRUN	dependencia:evtest	falta evtest; en ejecucion real instala 'sudo apt install evtest'
+2026-12-26T13:57:42Z	SUMMARY	resultado	PASS=0 FAIL=0 WARN=0 SKIP=0 DRYRUN=1
+2026-12-26T13:57:43Z	FAIL	host	falta --host (IP o nombre del portatile con Sunshine)
+2026-12-26T13:57:43Z	DRYRUN	dependencia:qt	no esta instalado (moonlight); en ejecucion real lo instalarias
+2026-12-26T13:57:43Z	DRYRUN	dependencia:embedded	no esta instalado (moonlight-embedded); en ejecucion real lo instalarias
+2026-12-26T13:57:43Z	DRYRUN	stream-qt	ejecutaria: moonlight stream '' '' --fps 60 --bitrate 20000  durante 300s y mediria temp/throttled/RAM
+2026-12-26T13:57:43Z	DRYRUN	pareo	ejecutaria 'moonlight pair ' si no esta pareado
+2026-12-26T13:57:43Z	SUMMARY	resultado	PASS=0 FAIL=1 WARN=0 SKIP=0 DRYRUN=4
+2026-12-26T13:57:44Z	WARN	hardware	esto no parece una Raspberry Pi ARM (arch=x86_64); las medidas no son validas para la pi
+2026-12-26T13:57:44Z	FAIL	retro-arch	no se encontro ningun binario RetroArch (retroarch/retroarch32/retroarch64)
+2026-12-26T13:57:44Z	FAIL	prereq:n64-32	no hay binario RetroArch de 32 bits (instala la build o usa --retro-bin)
+2026-12-26T13:57:44Z	FAIL	prereq:n64-64	no hay binario RetroArch de 64 bits (instala la build o usa --retro-bin)
+2026-12-26T13:57:45Z	FAIL	prereq:ps1-32	no hay binario RetroArch de 32 bits (instala la build o usa --retro-bin)
+2026-12-26T13:57:45Z	FAIL	prereq:ps1-64	no hay binario RetroArch de 64 bits (instala la build o usa --retro-bin)
+2026-12-26T14:03:16Z	PASS	preflight:sintex:check_power.sh	bash -n OK
+2026-12-26T14:03:16Z	PASS	preflight:sintex:check_controller.sh	bash -n OK
+2026-12-26T14:03:16Z	PASS	preflight:sintex:check_moonlight.sh	bash -n OK
+2026-12-26T14:03:16Z	PASS	preflight:sintex:check_emulators.sh	bash -n OK
+2026-12-26T14:03:16Z	PASS	preflight:sintex:runner	bash -n OK
+2026-12-26T14:03:16Z	PASS	preflight:cmd:awk	/usr/bin/awk
+2026-12-26T14:03:16Z	PASS	preflight:cmd:sed	/usr/bin/sed
+2026-12-26T14:03:16Z	PASS	preflight:cmd:grep	/usr/bin/grep
+2026-12-26T14:03:16Z	PASS	preflight:cmd:date	/usr/bin/date
+2026-12-26T14:03:16Z	PASS	preflight:resultados	/e/emustream/phase0/results es escribible
+2026-12-26T14:03:16Z	WARN	preflight:vcgencmd	no hay vcgencmd: la termica/throttling solo se medira en la Pi
+2026-12-26T14:03:16Z	WARN	preflight:evtest	no hay evtest: la prueba de mando fallara en este equipo
+2026-12-26T14:03:16Z	WARN	preflight:moonlight	no hay moonlight: la prueba de streaming fallara en este equipo
+2026-12-26T14:03:16Z	WARN	preflight:wol	no hay etherwake ni wakeonlan: la prueba WoL fallara
+2026-12-26T14:03:34Z	PASS	preflight:sintex:check_power.sh	bash -n OK
+2026-12-26T14:03:35Z	PASS	preflight:sintex:check_controller.sh	bash -n OK
+2026-12-26T14:03:35Z	PASS	preflight:sintex:check_moonlight.sh	bash -n OK
+2026-12-26T14:03:35Z	PASS	preflight:sintex:check_emulators.sh	bash -n OK
+2026-12-26T14:03:35Z	PASS	preflight:sintex:runner	bash -n OK
+2026-12-26T14:03:35Z	PASS	preflight:cmd:awk	/usr/bin/awk
+2026-12-26T14:03:35Z	PASS	preflight:cmd:sed	/usr/bin/sed
+2026-12-26T14:03:36Z	PASS	preflight:cmd:grep	/usr/bin/grep
+2026-12-26T14:03:36Z	PASS	preflight:cmd:date	/usr/bin/date
+2026-12-26T14:03:36Z	PASS	preflight:resultados	/e/emustream/phase0/results es escribible
+2026-12-26T14:03:36Z	WARN	preflight:vcgencmd	no hay vcgencmd: la termica/throttling solo se medira en la Pi
+2026-12-26T14:03:36Z	WARN	preflight:evtest	no hay evtest: la prueba de mando fallara en este equipo
+2026-12-26T14:03:36Z	WARN	preflight:moonlight	no hay moonlight: la prueba de streaming fallara en este equipo
+2026-12-26T14:03:36Z	WARN	preflight:wol	no hay etherwake ni wakeonlan: la prueba WoL fallara
+2026-12-26T14:04:21Z	PASS	preflight:sintex:check_power.sh	bash -n OK
+2026-12-26T14:04:21Z	PASS	preflight:sintex:check_controller.sh	bash -n OK
+2026-12-26T14:04:21Z	PASS	preflight:sintex:check_moonlight.sh	bash -n OK
+2026-12-26T14:04:22Z	PASS	preflight:sintex:check_emulators.sh	bash -n OK
+2026-12-26T14:04:22Z	PASS	preflight:sintex:runner	bash -n OK
+2026-12-26T14:04:22Z	PASS	preflight:cmd:awk	/usr/bin/awk
+2026-12-26T14:04:22Z	PASS	preflight:cmd:sed	/usr/bin/sed
+2026-12-26T14:04:22Z	PASS	preflight:cmd:grep	/usr/bin/grep
+2026-12-26T14:04:22Z	PASS	preflight:cmd:date	/usr/bin/date
+2026-12-26T14:04:22Z	PASS	preflight:resultados	/e/emustream/phase0/results es escribible
+2026-12-26T14:04:22Z	WARN	preflight:vcgencmd	no hay vcgencmd: la termica/throttling solo se medira en la Pi
+2026-12-26T14:04:22Z	WARN	preflight:evtest	no hay evtest: la prueba de mando fallara en este equipo
+2026-12-26T14:04:22Z	WARN	preflight:moonlight	no hay moonlight: la prueba de streaming fallara en este equipo
+2026-12-26T14:04:22Z	WARN	preflight:wol	no hay etherwake ni wakeonlan: la prueba WoL fallara
+2026-12-26T14:04:22Z	DRYRUN	etapa:power	ejecutaria: power /e/emustream/phase0/check_power.sh --stress 300 --interval 5
+2026-12-26T14:04:22Z	DRYRUN	etapa:controller	ejecutaria: controller /e/emustream/phase0/check_controller.sh --timeout 20 --reconnect-timeout 90
+2026-12-26T14:06:33Z	PASS	parametros	host=127.0.0.1 appid=test 60fps 1280x720 20000kbps
+2026-12-26T14:06:33Z	DRYRUN	dependencia:qt	no esta instalado (moonlight); en ejecucion real lo instalarias
+2026-12-26T14:06:33Z	DRYRUN	dependencia:embedded	no esta instalado (moonlight-embedded); en ejecucion real lo instalarias
+2026-12-26T14:06:34Z	DRYRUN	stream-qt	ejecutaria: moonlight stream 127.0.0.1 test --fps 60 --bitrate 20000  durante 300s y mediria temp/throttled/RAM
+2026-12-26T14:06:34Z	DRYRUN	pareo	ejecutaria 'moonlight pair 127.0.0.1' si no esta pareado
+2026-12-26T14:06:34Z	SUMMARY	resultado	PASS=1 FAIL=0 WARN=0 SKIP=0 DRYRUN=4
+2026-12-26T14:06:34Z	DRYRUN	dependencia:evtest	falta evtest; en ejecucion real instala 'sudo apt install evtest'
+2026-12-26T14:06:34Z	SUMMARY	resultado	PASS=0 FAIL=0 WARN=0 SKIP=0 DRYRUN=1

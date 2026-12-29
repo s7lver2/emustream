@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>emustream · panel de control</title>
+  <meta name="description" content="Panel de administración de emustream: biblioteca, avisos y control en directo (fase 5).">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2323262e'/%3E%3Cpath d='M11 7l14 9-14 9z' fill='%237ce0a8'/%3E%3C/svg%3E">
+</head>
+<body>
+  <div class="app" id="app">
+    <header class="topbar">
+      <div class="brand"><span class="logo" aria-hidden="true">e</span> emustream <span class="sep">·</span> panel de control</div>
+      <div class="topbar-right">
+        <span id="demo-badge" class="badge badge-demo" hidden>DEMO · mock local</span>
+        <span id="pair-badge" class="badge">Comprobando emparejamiento…</span>
+        <span id="clock" class="clock" title="Hora local">--:--</span>
+      </div>
+    </header>
+
+    <div id="demo-banner" class="demo-banner" hidden>
+      <span id="demo-banner-text">DEMO: backend mock persistente (sin SSH).</span>
+      <button id="btn-reconnect" class="btn btn-small" type="button">Reconectar</button>
+    </div>
+
+    <div class="layout">
+      <nav class="sidebar" aria-label="Secciones del panel">
+        <button class="nav-item is-active" type="button" data-tab="library">Biblioteca</button>
+        <button class="nav-item" type="button" data-tab="alerts">
+          Avisos <span id="alert-pill" class="pill" hidden>0</span>
+        </button>
+        <button class="nav-item" type="button" data-tab="control">
+          Control en directo <span class="phase-tag">fase 5</span>
+        </button>
+
+        <div class="sidebar-spacer"></div>
+
+        <div class="device">
+          <span id="led-pi" class="led on" aria-hidden="true"></span>
+          <div class="device-text"><strong>Consola conectada</strong><small>Raspberry del salón</small></div>
+        </div>
+        <div class="device">
+          <span id="led-laptop" class="led off" aria-hidden="true"></span>
+          <div class="device-text"><strong>Portátil: <span id="laptop-state">sin respuesta</span></strong><small id="laptop-note">DEMO</small></div>
+        </div>
+
+        <button id="btn-pairing" class="btn btn-ghost btn-small btn-block" type="button">Emparejamiento</button>
+      </nav>
+
+      <main class="content">
+        <section id="view-library" class="view">
+          <header class="view-head">
+            <h1>Biblioteca</h1>
+            <button id="btn-add-game" class="btn btn-primary" type="button">Añadir juego</button>
+          </header>
+
+          <div class="toolbar">
+            <div class="filters" id="filters" role="group" aria-label="Filtrar biblioteca">
+              <button class="chip is-active" type="button" data-filter="all">Todos</button>
+              <button class="chip" type="button" data-filter="console">Consolas</button>
+              <button class="chip" type="button" data-filter="laptop">Portátil</button>
+            </div>
+            <span id="library-count" class="muted"></span>
+          </div>
+
+          <div id="dropzone" class="dropzone" role="button" tabindex="0"
+               aria-label="Añadir juego: arrastra un archivo o haz clic para elegirlo">
+            <span class="dropzone-icon" aria-hidden="true">⬇</span>
+            <span>Arrastra aquí el juego y su carátula</span>
+            <small>o haz clic para elegir archivos</small>
+          </div>
+          <input id="file-input" type="file" multiple accept=".nes,.gb,.gbc,.gba,.md,.gen,.n64,.z64,.v64,.psx,.exe,.iso,.img,.zip" hidden>
+
+          <div id="library-list" class="game-list" role="list"></div>
+        </section>
+
+        <section id="view-alerts" class="view" hidden>
+          <header class="view-head">
+            <h1>Avisos</h1>
+            <span id="alerts-subtitle" class="muted"></span>
+          </header>
+          <div id="alerts-list" class="alerts-list"></div>
+        </section>
+
+        <section id="view-control" class="view" hidden>
+          <header class="view-head">
+            <h1>Control en directo <span class="phase-tag">fase 5</span></h1>
+          </header>
+
+          <div class="control-placeholder">
+            <div class="control-frame">
+              <div class="control-frame-label">Lo que se ve ahora en la tele</div>
+              <div id="control-grid" class="control-grid" aria-label="Carátulas en directo"></div>
+            </div>
+            <div class="control-help">
+              <div class="help-card">
+                <strong>Teclado de emulación</strong>
+                <small>← ↑ ↓ → · X Y B A · Select + Start para salir</small>
+              </div>
+              <button id="btn-stop-control" class="btn" type="button" disabled>Terminar control</button>
+              <p class="muted">
+                Fase 5: el control remoto y la vista en directo no están implementados.
+                La pantalla existe para no romper la navegación.
+              </p>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="add-modal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="add-title">
+      <h2 id="add-title">Añadir juego</h2>
+      <form id="add-form" novalidate>
+        <label for="f-name">Nombre</label>
+        <input id="f-name" name="name" required maxlength="80" autocomplete="off" placeholder="Nuevo juego">
+
+        <label for="f-system">Sistema</label>
+        <input id="f-system" name="system" required maxlength="60" autocomplete="off" placeholder="Super Nintendo">
+
+        <label for="f-short">Abreviatura (opcional)</label>
+        <input id="f-short" name="systemShort" maxlength="20" autocomplete="off" placeholder="SNES">
+
+        <label for="f-source">Origen</label>
+        <select id="f-source" name="source">
+          <option value="console">Raspberry (consola)</option>
+          <option value="laptop">Portátil</option>
+        </select>
+
+        <label for="f-path">Ruta del juego (en la Pi)</label>
+        <input id="f-path" name="path" autocomplete="off" placeholder="/games/nes/nuevo.nes">
+
+        <label for="f-cover">Carátula (ruta o archivo)</label>
+        <input id="f-cover" name="cover" autocomplete="off" placeholder="covers/nuevo.png">
+
+        <p id="add-error" class="form-error" role="alert" hidden></p>
+
+        <div class="modal-actions">
+          <button type="button" id="btn-cancel-add" class="btn">Cancelar</button>
+          <button type="submit" id="btn-submit-add" class="btn btn-primary">Añadir juego</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="pair-modal" class="modal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="pair-title">
+      <h2 id="pair-title">Emparejamiento</h2>
+      <div id="pair-body"></div>
+      <div class="modal-actions">
+        <button type="button" id="btn-close-pair" class="btn">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="seed-games.js"></script>
+  <script src="dev-mock.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
