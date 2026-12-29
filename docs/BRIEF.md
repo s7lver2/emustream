@@ -36,8 +36,8 @@ conocimientos técnicos. Administrador: s7, que prepara el sistema, añade juego
 ## Arquitectura propuesta (contrato)
 
 ```
-menu/                  Rust: menú de la consola (winit + softbuffer para prueba de escritorio;
-                       el backend SDL2 para Raspberry Pi queda documentado y es el objetivo)
+menu/                  Rust: menú de la consola (winit + softbuffer para escritorio; backend
+                       SDL2 opcional con --features sdl2 para la Pi, ver docs/SDL2_BACKEND.md)
 panel/                 Tauri 2 (Windows) + HTML/CSS/JS vanilla + Rust en src-tauri
 service/               Rust: servicio/CLI de la Pi (emustreamctl), cola de avisos, guardados,
                        actualizaciones, energía

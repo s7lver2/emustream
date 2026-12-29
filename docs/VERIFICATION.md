@@ -33,7 +33,7 @@ CLI. Si algo falla, el script imprime el resumen `PASS/FAIL/SKIP` y sale distint
 
 | Componente | Build | Tests | Detalle |
 | --- | --- | --- | --- |
-| `menu` | OK (`cargo build`/`cargo test`) | 2 pass | Sanitización de secretos; `--selftest` 52/52 y export de 13 PNG 1280x720 en `menu/out/` |
+| `menu` | OK (`cargo build`/`cargo test`; `cargo build --release`) | 18 pass | Sanitización (2) + entrada/sesión/framebuffer/flags sin ventana (16); `--selftest` 52/52; export de 13 PNG 1280x720; ventana real winit/softbuffer: `--frames 30` presentó 30 frames y salió con 0. Backend SDL2: `cargo check --features sdl2` pasa, pero el enlazado en Windows falla por falta de `SDL2.lib`; sin probar en la Pi (ver `docs/SDL2_BACKEND.md`) |
 | `service` (`emustreamctl`) | OK (`cargo build`/`cargo test`) | 77 pass | Biblioteca, guardados (3 copias), avisos/cola, emparejamiento, actualizaciones/staging/rollback, energía, WoL/TCP |
 | `panel` (Tauri 2) | OK (`cargo check`/`cargo build`/`cargo test`) | 17 pass | Frontend vanilla; argv SSH, parsing JSON, códigos de salida y timeout; mock persistente en `panel/data` cuando no hay Pi; UI validada con mock (12 juegos, filtros, emparejamiento, avisos, control fase 5 deshabilitado); sin hardware real |
 | `tests/acceptance.sh` | OK | 18 pass, 0 fail, 0 skip | Incluye smoke con `--root`, par de prueba y 12 juegos sembrados |

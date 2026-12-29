@@ -13,6 +13,13 @@ softbuffer = "0.4.8"
 winit = "0.30.13"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# Backend de Raspberry Pi OS Lite (KMSDRM sin escritorio). Opcional: el build
+# de escritorio y los tests usan winit + softbuffer y no enlazan SDL2.
+sdl2 = { version = "0.39", optional = true }
+
+[features]
+default = []
+sdl2 = ["dep:sdl2"]
 
 [profile.dev]
 opt-level = 1
