@@ -472,7 +472,7 @@ ssh emustream@192.168.0.34 "ls ~/emustream/phase0"</code></pre>
       </aside>
 
       <h3><span class="h3-num">6.2</span>Ejecuta el plan en seco (<code>--dry-run</code>)</h3>
-      <p>Sin <code>--dry-run</code> el runner empieza a pedir confirmaciones y a medir de verdad. Primero comprueba que los scripts llegan, se leen y saben qué harían:</p>
+      <p>Sin <code>--dry-run</code> el runner empieza a pedir confirmaciones y a medir de verdad. Primero comprueba que los scripts llegan, se leen y saben qué harían (si ya estás dentro de la Pi, con el prompt <code>emustream@emustream-pi:~ $</code>, ejecuta solo <code>cd ~/emustream/phase0 &amp;&amp; bash runner/checklist --dry-run --out results/plan</code> sin el <code>ssh</code>):</p>
       <figure class="term" data-shell="windows">
         <figcaption class="term-head">
           <span class="term-tag">Windows · PowerShell</span>
@@ -525,6 +525,10 @@ ESTADO: INCOMPLETO (hay SKIP o DRYRUN)</code></pre>
       <p class="lede">Dos pruebas cortas y una lección: si la alimentación o el mando fallan, todo lo demás da igual. Hazlas con la tele conectada y el mando enchufado antes de empezar.</p>
 
       <h3><span class="h3-num">7.1</span>Lanza potencia y mando en la Pi</h3>
+      <aside class="callout">
+        <p class="callout-title">Mira el prompt: ¿ya estás dentro de la Pi?</p>
+        <p>Si tu terminal empieza por <code>emustream@emustream-pi:~ $</code>, ya estás dentro de la Raspberry Pi: pega el comando tal cual, <strong>sin</strong> <code>ssh emustream@…</code> delante. Si empieza por <code>PS C:\…&gt;</code>, estás en Windows y entonces sí necesitas el prefijo <code>ssh emustream@192.168.0.34 "…"</code>. Conectar de la Pi a sí misma con <code>ssh emustream@emustream-pi</code> da <em>Permission denied (publickey)</em> y no hace falta para nada.</p>
+      </aside>
       <figure class="term" data-shell="pi">
         <figcaption class="term-head">
           <span class="term-tag">Raspberry Pi · SSH</span>
@@ -1160,6 +1164,7 @@ Get-Content $env:USERPROFILE\.ssh\id_ed25519.pub
 ssh-keygen -R 192.168.0.34</code></pre>
             </figure>
             <p>El último comando solo hace falta si has reflasheado la tarjeta y Windows avisa de que la huella cambió (<em>REMOTE HOST IDENTIFICATION HAS CHANGED</em>). Si el acceso por clave no está bien, lo más rápido es volver a grabar la SD con la clave pública en Imager.</p>
+            <p>Si ves el prompt <code>emustream@emustream-pi:~ $</code> y ejecutas <code>ssh emustream@emustream-pi</code>, estás intentando entrar desde la Pi a sí misma; por eso sale <em>Permission denied (publickey)</em>: no hace falta y no tiene clave propia autorizada. Ya estás dentro: ejecuta los comandos de la Pi directamente, sin <code>ssh</code>.</p>
           </div>
         </details>
 
