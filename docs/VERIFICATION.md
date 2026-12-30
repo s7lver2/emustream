@@ -29,6 +29,10 @@ Primera conexión real con la Pi hecha, aún sin ejecutar las pruebas de hardwar
   `shift` y llama al script hijo; se añadió prueba de regresión en `tests/acceptance.sh`
   (`runner/checklist ejecuta la etapa real (power)`, `--power-stress 0`). `check_power.sh`
   también menciona ya `raspi-utils` en vez de `libraspberrypi-bin`.
+- Tras el arreglo, humo real de la etapa `power` en la Pi con 10 s de carga (`--power-stress 10
+  --power-interval 2 --out /tmp/power-check`): `PASS=18 FAIL=0 WARN=2 SKIP=0 DRYRUN=0`,
+  temperatura 36.5 °C en reposo → 41.3 °C máxima, `throttled=0x0`. Es solo un humo: el
+  criterio de la fase 0 pide los 300 s de carga y la prueba de mando.
 
 ## Comandos rápidos
 
