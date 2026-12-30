@@ -23,6 +23,12 @@ Primera conexión real con la Pi hecha, aún sin ejecutar las pruebas de hardwar
   (el WARN es que aún no hay Moonlight; los SKIP, Moonlight y WoL sin `--host/--appid` ni
   `--wol-mac/--wol-ip`). Las etapas reales (potencia/mando, emuladores, Moonlight, WoL) siguen
   pendientes.
+- Corregido un fallo del runner detectado al ejecutar la primera etapa real en la Pi:
+  `run_child` hacía `bash "$@"` sin quitar el nombre de la etapa y lanzaba
+  `bash: power: No such file or directory` (código 127) en `power`/`controller`. Ahora hace
+  `shift` y llama al script hijo; se añadió prueba de regresión en `tests/acceptance.sh`
+  (`runner/checklist ejecuta la etapa real (power)`, `--power-stress 0`). `check_power.sh`
+  también menciona ya `raspi-utils` en vez de `libraspberrypi-bin`.
 
 ## Comandos rápidos
 

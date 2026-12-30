@@ -45,6 +45,17 @@ if [ -x phase0/runner/checklist ] || [ -f phase0/runner/checklist ]; then
 else
   skip "phase0/runner/checklist no existe"
 fi
+if [ -f phase0/runner/checklist ]; then
+  # Regresion: en ejecucion real run_child debe llamar al script hijo, no a `bash <etapa>`.
+  RUNNER_REAL_OUT="$TMPDIR/emustream-runner-real"
+  rm -rf "$RUNNER_REAL_OUT"
+  bash phase0/runner/checklist --stage power --yes --power-stress 0 --out "$RUNNER_REAL_OUT" >"$TMPDIR/emustream-runner-real.log" 2>&1 || true
+  if [ -s "$RUNNER_REAL_OUT/stage-power.log" ] && grep -q 'check_power' "$RUNNER_REAL_OUT/stage-power.log" 2>/dev/null && ! grep -q 'etapa:power - codigo 127' "$TMPDIR/emustream-runner-real.log"; then
+    ok "runner/checklist ejecuta la etapa real (power)"
+  else
+    bad "runner/checklist ejecuta la etapa real (power)"; tail -20 "$TMPDIR/emustream-runner-real.log"
+  fi
+fi
 if [ -f menu/Cargo.toml ] && [ -f service/Cargo.toml ] && [ -f panel/src-tauri/Cargo.toml ]; then
   ok "manifests Cargo presentes"
 else

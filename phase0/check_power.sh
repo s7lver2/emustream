@@ -174,9 +174,9 @@ check_dependencies() {
   if have vcgencmd; then
     _pass "dependencia:vcgencmd" "$(command -v vcgencmd)"
   elif (( DRY_RUN == 1 )); then
-    _dryrun "dependencia:vcgencmd" "no esta instalado; en ejecucion real instala libraspberrypi-bin"
+    _dryrun "dependencia:vcgencmd" "no esta instalado; en ejecucion real instala raspi-utils"
   else
-    _fail "dependencia:vcgencmd" "falta vcgencmd; instala libraspberrypi-bin (sudo apt install libraspberrypi-bin)"
+    _fail "dependencia:vcgencmd" "falta vcgencmd; instala raspi-utils (sudo apt install raspi-utils)"
   fi
   if have journalctl; then
     _pass "dependencia:journalctl" "$(command -v journalctl)"
