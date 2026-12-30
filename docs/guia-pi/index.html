@@ -481,15 +481,15 @@ ssh emustream@192.168.0.34 "ls ~/emustream/phase0"</code></pre>
         </figcaption>
         <pre><code>ssh emustream@192.168.0.34 "cd ~/emustream/phase0 && bash runner/checklist --dry-run --out results/plan"</code></pre>
       </figure>
-      <p>La salida termina con un resumen parecido a este (los números cambian según lo que tengas instalado y los parámetros que pases):</p>
+      <p>La salida termina con un resumen parecido a este (en la Pi recién preparada, con <code>raspi-utils</code> y sin Moonlight ni <code>evtest</code>, sale <code>PASS=10 FAIL=0 WARN=1 SKIP=2 DRYRUN=2</code>; los números cambian según lo que tengas instalado y los parámetros que pases):</p>
       <figure class="term" data-shell="pc">
         <figcaption class="term-head">
           <span class="term-tag">Salida esperada</span>
           <span class="term-title">Resumen de un --dry-run</span>
           <button class="copy-btn" type="button" data-copy aria-label="Copiar ejemplo de salida del dry-run"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="copy-label">Copiar</span></button>
         </figcaption>
-        <pre><code>Resultados: PASS=10 FAIL=0 WARN=4 SKIP=2 DRYRUN=2
-Markdown: /home/emustream/emustream/phase0/results/plan/checklist-&lt;run&gt;.md
+        <pre><code>Resultados: PASS=10 FAIL=0 WARN=1 SKIP=2 DRYRUN=2
+Markdown: results/plan/checklist-&lt;run&gt;.md
 ESTADO: INCOMPLETO (hay SKIP o DRYRUN)</code></pre>
       </figure>
 

@@ -18,8 +18,11 @@ Primera conexión real con la Pi hecha, aún sin ejecutar las pruebas de hardwar
   `libdtovl0 : Breaks: libraspberrypi0` queda resuelto usando `raspi-utils`).
 - Reposo: `temp=38.6'C`, `throttled=0x0`. Grupos del usuario `emustream`: incluye `input`,
   `video` y `render`. `git` 2.39.5 instalado.
-- Repo clonado en `~/emustream` y `phase0/runner/checklist --dry-run` ejecutado en la Pi.
-  Las etapas reales (potencia/mando, emuladores, Moonlight, WoL) siguen pendientes.
+- Repo clonado en `~/emustream` y `phase0/runner/checklist --dry-run --out results/plan` ejecutado
+  en la Pi: `PASS=10 FAIL=0 WARN=1 SKIP=2 DRYRUN=2`, `ESTADO: INCOMPLETO (hay SKIP o DRYRUN)`
+  (el WARN es que aún no hay Moonlight; los SKIP, Moonlight y WoL sin `--host/--appid` ni
+  `--wol-mac/--wol-ip`). Las etapas reales (potencia/mando, emuladores, Moonlight, WoL) siguen
+  pendientes.
 
 ## Comandos rápidos
 
