@@ -428,45 +428,93 @@ else
   OLD_PATH="$CHOSEN"
   OLD_NAME="$DEV_NAME"
   since="$(date +%s)"
-  log INFO "desconecta ahora el receptor/controlador (desenchufa el dongle o mantén el boton de emparejamiento)."
-  log INFO "cuando el sistema lo reconecte, pulsa Enter. Tiempo maximo: ${RECONNECT_TIMEOUT}s."
+  log INFO "desenchufa el mando/receptor, espera 2s y vuelve a enchufarlo (o reconnecta por Bluetooth)."
+  log INFO "pulsa Enter cuando quieras (antes o despues de reconectar); el script espera hasta ${RECONNECT_TIMEOUT}s a ver la desconexion y la reaparicion."
   if [[ ! -t 0 ]]; then
     _fail "reconexion" "sin terminal interactiva: ejecuta el script en la Pi con pantalla/teclado o con --yes y un operador presente"
     finish
   fi
   read -r _ reply || true
   NEW_PATH=""
-  deadline=$(( $(date +%s) + RECONNECT_TIMEOUT ))
-  while (( $(date +%s) < deadline )); do
+  NEW_NAME=""
+  DEADLINE=$(( $(date +%s) + RECONNECT_TIMEOUT ))
+  GONE=0
+
+  # Fase 1: esperar a que desaparezca el mando original. Se compara ruta+nombre
+  # porque Linux suele reutilizar el mismo eventN al reconectar, y porque un
+  # GameSir/mando multmodo puede volver con otro nombre en la misma ruta.
+  log INFO "esperando la desconexion de $OLD_PATH ($OLD_NAME)..."
+  while (( $(date +%s) < DEADLINE )); do
+    present=0
     while IFS=$'\t' read -r d n; do
-      if [[ "$d" != "$OLD_PATH" && "$n" == *"$OLD_NAME"* ]]; then
-        NEW_PATH="$d"
+      if [[ "$d" == "$OLD_PATH" && "$n" == "$OLD_NAME" ]]; then
+        present=1
         break
       fi
     done < <(discover_gamepads)
-    [[ -n "$NEW_PATH" ]] && break
-    sleep 2
+    if (( present == 0 )); then
+      GONE=1
+      break
+    fi
+    sleep 0.3
   done
 
-  if [[ -z "$NEW_PATH" ]]; then
-    # Puede reutilizarse la misma ruta; comprobamos por nombre y por log del kernel.
-    while IFS=$'\t' read -r d n; do
-      if [[ "$n" == *"$OLD_NAME"* ]]; then NEW_PATH="$d"; fi
-    done < <(discover_gamepads)
+  if (( GONE == 1 )); then
+    # Fase 2: esperar a que reaparezca un mando; preferimos el mismo nombre,
+    # pero se acepta otro (cambio de modo XInput/HID nativo, otro mando...).
+    log INFO "desconexion detectada; esperando a que reaparezca el mando..."
+    while (( $(date +%s) < DEADLINE )); do
+      while IFS=$'\t' read -r d n; do
+        [[ -n "$d" ]] || { continue; }
+        if [[ -z "$NEW_PATH" ]]; then
+          NEW_PATH="$d"
+          NEW_NAME="$n"
+        fi
+        if [[ "$n" == "$OLD_NAME" ]]; then
+          NEW_PATH="$d"
+          NEW_NAME="$n"
+          break
+        fi
+      done < <(discover_gamepads)
+      [[ -n "$NEW_PATH" ]] && break
+      sleep 0.5
+    done
+  else
+    # No se llego a ver desaparecer: o no se desconecto, o fue tan rapido que
+    # el sondeo no lo pillo. Solo se acepta si el kernel registro una
+    # desconexion USB desde que se pidio la prueba.
+    if have journalctl && journalctl -k --since "@$since" --no-pager 2>/dev/null | grep -qiE 'usb [^ ]+: USB disconnect|USB disconnect, device number'; then
+      while IFS=$'\t' read -r d n; do
+        if [[ "$d" == "$OLD_PATH" && "$n" == "$OLD_NAME" ]]; then
+          NEW_PATH="$d"
+          NEW_NAME="$n"
+          break
+        fi
+      done < <(discover_gamepads)
+      if [[ -n "$NEW_PATH" ]]; then
+        _warn "reconexion:deteccion" "el mando no desaparecio lo suficiente para verlo por sondeo (reconexion muy rapida); el kernel si registro la desconexion USB"
+      fi
+    fi
+    if [[ -z "$NEW_PATH" ]]; then
+      _fail "reconexion" "no se detecto la desconexion del mando en ${RECONNECT_TIMEOUT}s; desenchufa y vuelve a enchufarlo cuando el script este esperando"
+      finish
+    fi
   fi
 
   if [[ -z "$NEW_PATH" ]]; then
-    _fail "reconexion" "el mando no reaparece como dispositivo evdev en ${RECONNECT_TIMEOUT}s; revisa energia del receptor, pareado y dmesg"
+    _fail "reconexion" "el mando desaparecio pero no reaparece como dispositivo evdev en ${RECONNECT_TIMEOUT}s; revisa energia del receptor, pareado y dmesg"
     finish
   fi
 
   if [[ "$NEW_PATH" == "$OLD_PATH" ]]; then
-    _warn "reconexion:ruta" "el mando reaparece en la misma ruta ($NEW_PATH); puede ser reenumeracion o que no se desconecto de verdad"
+    log INFO "reaparece en la misma ruta ($NEW_PATH), normal si Linux reutiliza el numero de event"
   fi
-
-  log INFO "reaparece en $NEW_PATH ($(input_dev_name "$NEW_PATH"))"
+  if [[ "$NEW_NAME" != "$OLD_NAME" ]]; then
+    _warn "reconexion:identidad" "antes '$OLD_NAME', ahora '$NEW_NAME': el mando ha vuelto en otro modo (p. ej. XInput -> HID nativo) o es otro dispositivo; se valida igualmente"
+  fi
+  log INFO "reaparece en $NEW_PATH ($NEW_NAME)"
   if have journalctl; then
-    if journalctl -k --since "@$since" --no-pager 2>/dev/null | grep -qiE "input:.*($OLD_NAME|gamepad|wireless)"; then
+    if journalctl -k --since "@$since" --no-pager 2>/dev/null | grep -qiE "input:.*(gamepad|x-box|xbox|$OLD_NAME|$NEW_NAME)"; then
       _pass "reconexion:kernel" "kernel registro un nuevo dispositivo de entrada tras el reconectado"
     else
       _warn "reconexion:kernel" "no aparece una linea de kernel obvia para el reenumerado; la prueba funcional sigue siendo la fiable"

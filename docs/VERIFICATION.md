@@ -49,6 +49,18 @@ Primera conexión real con la Pi hecha, aún sin ejecutar las pruebas de hardwar
   en el log (necesario para el barrido de botones y el apagado del WoL).
   **El barrido interactivo de botones y la reconexión siguen pendientes de que una persona
   pulse los botones en la Pi.**
+- Barrido del mando en la Pi (`results/mando-2`, mando en modo XInput como `Microsoft X-Box
+  360 pad`): `PASS=19 FAIL=0 SKIP=7` en botones y ejes (A, B, X, Y, LB, RB, Select, Start,
+  Mode, L3, R3, gatillos `ABS_Z`/`ABS_RZ`, cruceta `ABS_HAT0X/Y` y los cuatro ejes de sticks).
+  La reconexión falló porque el mando es un **GameSir Cyclone Pro** multmodo: al
+  desconectarlo y volver a enchufarlo reapareció en modo HID nativo (`3537:1023`, nombre
+  `GameSir GameSir-Cyclone Pro`, varias interfaces `event3..event6`) en vez de como
+  `Microsoft X-Box 360 pad`, y el script exigía el mismo nombre. Corregido: la reconexión
+  espera a ver desaparecer el dispositivo original (ruta+nombre), luego acepta cualquier
+  mando que reaparezca (prefiere el mismo nombre) y avisa si cambia la identidad; también
+  detecta reconexiones muy rápidas con reutilización de `eventN` usando la desconexión USB
+  del kernel. `--list` reconoce el modo GameSir (`/dev/input/event3 GameSir GameSir-Cyclone
+  Pro`). Queda repetir la prueba de reconexión con el arreglo.
 
 ## Comandos rápidos
 
