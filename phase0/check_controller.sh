@@ -89,10 +89,11 @@ sys_attr() {
 }
 
 input_dev_name() {
-  local ev="${1##*/}"
-  awk -v target="event$ev" '
+  local ev="${1##*/}"   # event3
+  [[ "$ev" == event* ]] || ev="event$ev"
+  awk -v target="$ev" '
     /^N: Name=/ {name=substr($0, index($0,"=")+1)}
-    /^H: Handlers=/ {for (i=1;i<=NF;i++) if ($i==target) {print name; exit}}
+    /^H: Handlers=/ {for (i=1;i<=NF;i++) if ($i==target) {gsub(/^"|"$/, "", name); print name; exit}}
   ' /proc/bus/input/devices 2>/dev/null || true
 }
 
