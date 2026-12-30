@@ -190,9 +190,9 @@ resolve_device() {
 ROWS=(
   "A (aceptar)|BTN_SOUTH|304|key"
   "B (volver)|BTN_EAST|305|key"
-  "X|BTN_NORTH|306|key"
-  "Y|BTN_WEST|307|key"
-  "C/Z|BTN_C|308|key"
+  "X|BTN_NORTH|307|key"
+  "Y|BTN_WEST|308|key"
+  "C/Z|BTN_C|306|key"
   "L1/LB|BTN_TL|310|key"
   "R1/RB|BTN_TR|311|key"
   "L2/LT|BTN_TL2|312|key"
@@ -208,29 +208,36 @@ ROWS=(
   "D-pad derecha|BTN_DPAD_RIGHT|547|key"
   "Trigger izquierdo (ABS_Z)|ABS_Z|2|abs"
   "Trigger derecho (ABS_RZ)|ABS_RZ|5|abs"
-  "D-pad horizontal (hat)|ABS_HAT0X|16|abs"
-  "D-pad vertical (hat)|ABS_HAT0Y|17|abs"
-  "Stick izquierdo X|ABS_X|0|abs"
-  "Stick izquierdo Y|ABS_Y|1|abs"
-  "Stick derecho X|ABS_RX|3|abs"
-  "Stick derecho Y|ABS_RY|4|abs"
+  "D-pad izquierda/derecha|ABS_HAT0X|16|abs"
+  "D-pad arriba/abajo|ABS_HAT0Y|17|abs"
+  "Stick izq. izquierda/derecha|ABS_X|0|abs"
+  "Stick izq. arriba/abajo|ABS_Y|1|abs"
+  "Stick dcho. izquierda/derecha|ABS_RX|3|abs"
+  "Stick dcho. arriba/abajo|ABS_RY|4|abs"
 )
 
 wait_for_event() {
   local dev="$1" code="$2" kind="$3" timeout="$4" log="$5" cap deadline found=0 line
   : >"$log"
-  evtest "$dev" >"$log" 2>&1 &
+  # stdbuf -oL: fuerza salida linea a linea aunque stdout sea un fichero; si no,
+  # algunos evtest/sistemas pueden retener los eventos en el buffer de stdio y
+  # parecer que el mando "no responde" hasta llenarlo o cerrar el proceso.
+  if have stdbuf; then
+    stdbuf -oL -eL evtest "$dev" >"$log" 2>&1 &
+  else
+    evtest "$dev" >"$log" 2>&1 &
+  fi
   cap=$!
   sleep 1
   deadline=$(( $(date +%s) + timeout ))
   while (( $(date +%s) < deadline )); do
     if [[ "$kind" == "key" ]]; then
-      if grep -qE "code ${code} \([^)]*\), value [12]" "$log" 2>/dev/null; then
+      if grep -qE "type 1 \(EV_KEY\), code ${code} \([^)]*\), value [12]" "$log" 2>/dev/null; then
         found=1
         break
       fi
     else
-      if grep -qE "code ${code} \([^)]*\), value (-?[1-9][0-9]*)" "$log" 2>/dev/null; then
+      if grep -qE "type 3 \(EV_ABS\), code ${code} \([^)]*\), value (-?[1-9][0-9]*)" "$log" 2>/dev/null; then
         found=1
         break
       fi
@@ -246,7 +253,9 @@ wait_for_event() {
     fi
     return 1
   fi
-  line="$(grep -m1 -E "code ${code} \(" "$log" 2>/dev/null || true)"
+  # Linea real del evento (las lineas del listado de capacidades no llevan
+  # "Event: time" y antes se colaban en el detalle).
+  line="$(grep -m1 -E '^Event: time.*type [0-9]+ \((EV_KEY|EV_ABS)\), code '"${code}"' \(' "$log" 2>/dev/null | sed 's/^Event: time [0-9.]*, //; s/^ *//' || true)"
   LAST_EVENT_LINE="${line:-evento code ${code}}"
   return 0
 }
@@ -268,7 +277,13 @@ probe_button() {
   elif (( rc == 2 )); then
     _fail "$id" "$label: evtest no pudo leer $dev (permisos o dispositivo); revisa el grupo input y que el mando siga conectado"
   else
-    _fail "$id" "$label: no se detecto la pulsacion en ${TIMEOUT}s; comprueba que es el boton y que no se te ha colado otro"
+    local seen
+    seen="$(grep '^Event: time' "$log" 2>/dev/null | sed 's/^Event: time [0-9.]*, //' | grep -oE 'type [0-9]+ \([^)]*\), code [0-9]+ \([^)]*\), value -?[0-9]+' | sort -u | head -n 6 | tr '\n' '; ' | sed 's/; $//')"
+    if [[ -n "$seen" ]]; then
+      _fail "$id" "$label: no se detecto la pulsacion en ${TIMEOUT}s; llegaron otros eventos: ${seen}"
+    else
+      _fail "$id" "$label: no se detecto la pulsacion en ${TIMEOUT}s y no llego ningun evento del mando; comprueba el cable/receptor y que pulsaste lo que pide el enunciado"
+    fi
   fi
   return "$rc"
 }
