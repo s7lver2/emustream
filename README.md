@@ -22,6 +22,8 @@ panel Tauri en Windows. La v1 son las fases 0-2 (retro + administración); el st
   que SSHea a la Pi con `emustreamctl`. La vista de control en directo es fase 5.
 - **`proto/`, `scripts/`**: contrato/JSON de ejemplo y scripts de instalación/actualización.
 - **`docs/`**: spec, arquitectura, protocolo, mockup, verificación, fase 0, runbook y decisiones.
+- **`docs/guia-pi/`**: guía web estática y sin dependencias para preparar la Raspberry Pi de cero
+  a menú; abrir `docs/guia-pi/index.html` en el navegador (ver `docs/guia-pi/README.md`).
 
 ## Quick start (sin hardware)
 
