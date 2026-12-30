@@ -93,7 +93,11 @@ input_dev_name() {
   [[ "$ev" == event* ]] || ev="event$ev"
   awk -v target="$ev" '
     /^N: Name=/ {name=substr($0, index($0,"=")+1)}
-    /^H: Handlers=/ {for (i=1;i<=NF;i++) if ($i==target) {gsub(/^"|"$/, "", name); print name; exit}}
+    /^H: Handlers=/ {
+      h=substr($0, index($0,"=")+1)
+      n=split(h, a, " ")
+      for (i=1;i<=n;i++) if (a[i]==target) {gsub(/^"|"$/, "", name); print name; exit}
+    }
   ' /proc/bus/input/devices 2>/dev/null || true
 }
 
