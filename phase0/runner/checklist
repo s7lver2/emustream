@@ -212,8 +212,9 @@ run_child() {
     return 0
   fi
   log INFO "=== etapa $name: $*"
-  bash "$@" >"$log" 2>&1 || rc=$?
-  cat "$log"
+  # tee: se registra en el log y se muestra en vivo (controller y wol piden
+  # pulsar botones / apagar el portatil y necesitan feedback inmediato).
+  bash "$@" 2>&1 | tee "$log" || rc=$?
   if (( rc == 0 )); then
     _pass "etapa:$name" "codigo 0 (log: $log)"
   else

@@ -21,8 +21,8 @@ Primera conexión real con la Pi hecha, aún sin ejecutar las pruebas de hardwar
 - Repo clonado en `~/emustream` y `phase0/runner/checklist --dry-run --out results/plan` ejecutado
   en la Pi: `PASS=10 FAIL=0 WARN=1 SKIP=2 DRYRUN=2`, `ESTADO: INCOMPLETO (hay SKIP o DRYRUN)`
   (el WARN es que aún no hay Moonlight; los SKIP, Moonlight y WoL sin `--host/--appid` ni
-  `--wol-mac/--wol-ip`). Las etapas reales (potencia/mando, emuladores, Moonlight, WoL) siguen
-  pendientes.
+  `--wol-mac/--wol-ip`). De las etapas reales, `power` ya está aprobada; siguen pendientes
+  el barrido de `controller`, `emulators`, `moonlight` y `wol`.
 - Corregido un fallo del runner detectado al ejecutar la primera etapa real en la Pi:
   `run_child` hacía `bash "$@"` sin quitar el nombre de la etapa y lanzaba
   `bash: power: No such file or directory` (código 127) en `power`/`controller`. Ahora hace
@@ -33,6 +33,22 @@ Primera conexión real con la Pi hecha, aún sin ejecutar las pruebas de hardwar
   --power-interval 2 --out /tmp/power-check`): `PASS=18 FAIL=0 WARN=2 SKIP=0 DRYRUN=0`,
   temperatura 36.5 °C en reposo → 41.3 °C máxima, `throttled=0x0`. Es solo un humo: el
   criterio de la fase 0 pide los 300 s de carga y la prueba de mando.
+- Etapa `power` completa en la Pi (`--stage power,controller --yes --power-stress 300
+  --out results/potencia-mando-2`): **PASS**. 36.5 °C en reposo → **53.2 °C máxima** tras
+  300 s de carga con 4 hilos, `throttled=0x0` en todo el tramo y sin mensajes de
+  under-voltage. El único WARN era el del modelo (`Raspberry Pi 3 Model B Plus Rev 1.3`
+  no coincidía con `*3B+*`); corregido en `check_power.sh`.
+- Detectado y corregido un segundo fallo en `check_controller.sh` al conectar un mando
+  Xbox 360 por USB: leía `/sys/class/input/eventN/{ev,abs,keys}` (no existen; las
+  capacidades están en `device/capabilities/{ev,abs,key}`), `has_bit` no entendía los
+  bitmaps sysfs de varias palabras hex y `input_dev_name` buscaba `eventeventN`,
+  devolviendo nombres vacíos. Ahora `check_controller.sh --list` en la Pi muestra
+  `/dev/input/event3  Microsoft X-Box 360 pad`. También se añadieron filas para los ejes
+  de gatillos (`ABS_Z`/`ABS_RZ`) y la cruceta por sombrero (`ABS_HAT0X/Y`) que usa ese
+  mando, y el runner muestra la salida de cada etapa en vivo con `tee` mientras la guarda
+  en el log (necesario para el barrido de botones y el apagado del WoL).
+  **El barrido interactivo de botones y la reconexión siguen pendientes de que una persona
+  pulse los botones en la Pi.**
 
 ## Comandos rápidos
 

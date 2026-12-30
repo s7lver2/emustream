@@ -540,12 +540,22 @@ bash runner/checklist --stage power,controller --yes \
   --power-stress 300 --controller-timeout 20 \
   --out results/potencia-mando</code></pre>
       </figure>
-      <p>La etapa <code>power</code> mide temperatura y <code>get_throttled</code> antes y durante unos 300 s de carga de CPU, y revisa el registro del kernel por si hay avisos de under-voltage. La etapa <code>controller</code> te va pidiendo que pulses botones y muevas ejes, y después que desconectes y vuelvas a enchufar el mando.</p>
+      <p>La etapa <code>power</code> mide temperatura y <code>get_throttled</code> antes y durante unos 300 s de carga de CPU, y revisa el registro del kernel por si hay avisos de under-voltage. La etapa <code>controller</code> te va pidiendo que pulses botones y muevas ejes, y después que desconectes y vuelvas a enchufar el mando. Las peticiones salen en vivo en la terminal (se muestran a la vez que se guardan en el log): quédate mirando y pulsa cuando lo pida. Si ya has aprobado <code>power</code>, puedes lanzar solo el mando y guardar en otra carpeta:</p>
+      <figure class="term" data-shell="pi">
+        <figcaption class="term-head">
+          <span class="term-tag">Raspberry Pi · SSH</span>
+          <span class="term-title">Solo la prueba del mando (interactiva)</span>
+          <button class="copy-btn" type="button" data-copy aria-label="Copiar comandos de la prueba del mando"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="copy-label">Copiar</span></button>
+        </figcaption>
+        <pre><code>cd ~/emustream/phase0
+bash runner/checklist --stage controller --out results/mando</code></pre>
+      </figure>
 
       <h3><span class="h3-num">7.2</span>Mando: qué esperar</h3>
       <ul class="clean-list">
         <li>El mando debe estar conectado <strong>antes</strong> de lanzar la etapa. Si hay varios dispositivos de entrada, el script te pedirá elegir el correcto.</li>
-        <li>Ve pulsando cada botón y moviendo cada eje cuando lo indique (<code>--controller-timeout 20</code> son 20 s por comprobación).</li>
+        <li>Ve pulsando cada botón y moviendo cada eje cuando lo indique (<code>--controller-timeout 20</code> son 20 s por comprobación). Antes de pulsar puedes ver su nombre en la línea <code>&gt;&gt;&gt; Pulsa "…"</code>; no aprietes otros botones a la vez.</li>
+        <li>Los botones que tu mando no tiene (por ejemplo <code>C/Z</code> o la cruceta como <code>BTN_DPAD</code> en un mando Xbox 360, que usa gatillos analógicos y sombrero) aparecen como <code>SKIP</code> y no cuentan como fallo. Lo que importa es que <code>FAIL=0</code> en los que sí expone.</li>
         <li>Cuando toque reconectar, desenchufa y vuelve a enchufar el mando (o reconnecta por Bluetooth) dentro de los 90 s. El script espera que el dispositivo desaparezca y vuelva a aparecer.</li>
       </ul>
       <p>Si quieres ver el mando a mano antes de lanzar el checklist:</p>
