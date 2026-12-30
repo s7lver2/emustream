@@ -24,8 +24,9 @@ por el botón/encendido. El menú debe reiniciarse solo (propuesta pendiente de 
 ## 2. Preparación inicial (s7)
 
 - Raspberry Pi OS Lite, usuario `emustream` sin privilegios, SSH por clave.
-- Instalar dependencias: RetroArch/PCSX-ReARMed, Moonlight (o Embedded/fkms), `evtest`,
-  `etherwake`/`wakeonlan`, `vcgencmd` (base), `curl`/`jq` si se usan.
+- Clonar el repo público en la Pi: `git clone https://github.com/s7lver2/emustream.git ~/emustream`;
+  actualizar con `git pull --ff-only`. La guía web completa está en `docs/guia-pi/index.html`.
+- Instalar dependencias: `raspi-utils` (da `vcgencmd`; no `libraspberrypi-bin`), RetroArch/PCSX-ReARMed, Moonlight (o Embedded/fkms), `evtest`, `etherwake`/`wakeonlan`, `curl`/`jq` si se usan.
 - Configurar `/etc/emustream/config.toml` (host, usuario, `data_dir`, `backup_uri` del PC de
   administración, `wake_timeout_s`, audio). **No** poner contraseñas WiFi en ese archivo.
 - Emparejar el panel: `emustreamctl pair generate`, aprobar con la clave pública del PC.

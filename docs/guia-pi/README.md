@@ -1,7 +1,8 @@
 # Guía web de preparación de la Raspberry Pi
 
 Web estática y autocontenida (HTML + CSS + JS, sin dependencias externas ni servidor) que
-recorre la puesta en marcha de la Raspberry Pi 3B+ desde cero hasta validar el menú:
+recorre la puesta en marcha de la Raspberry Pi 3B+ desde cero hasta validar el menú. El repo
+público es <https://github.com/s7lver2/emustream> y la Pi lo clona en `~/emustream`.
 
 1. Material y datos.
 2. Flashear la microSD con Raspberry Pi Imager.
@@ -9,7 +10,7 @@ recorre la puesta en marcha de la Raspberry Pi 3B+ desde cero hasta validar el m
 4. Arreglo del error de `apt` (`libdtovl0 : Breaks: libraspberrypi0`): usar `raspi-utils` en
    lugar de `libraspberrypi-bin`.
 5. Dependencias base y permisos (`input`, `video`).
-6. Copiar `phase0/` y ejecutar el plan en seco.
+6. Clonar el repo en la Pi (`~/emustream`) y ejecutar el plan en seco.
 7. Potencia, temperatura y mando.
 8. Emuladores (RetroPie-Setup, ROM/BIOS, 15 min por configuración).
 9. Moonlight contra Sunshine (Qt y fallback Embedded/fkms).

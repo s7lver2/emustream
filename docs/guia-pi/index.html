@@ -52,7 +52,7 @@
         <li><a href="#paso-03"><span class="toc-num">03</span><span class="toc-label">Arranque y SSH</span></a></li>
         <li><a href="#paso-04"><span class="toc-num">04</span><span class="toc-label">Error de apt</span></a></li>
         <li><a href="#paso-05"><span class="toc-num">05</span><span class="toc-label">Dependencias base</span></a></li>
-        <li><a href="#paso-06"><span class="toc-num">06</span><span class="toc-label">Copiar la fase 0</span></a></li>
+        <li><a href="#paso-06"><span class="toc-num">06</span><span class="toc-label">Clonar el repo</span></a></li>
         <li><a href="#paso-07"><span class="toc-num">07</span><span class="toc-label">Potencia y mando</span></a></li>
         <li><a href="#paso-08"><span class="toc-num">08</span><span class="toc-label">Emuladores</span></a></li>
         <li><a href="#paso-09"><span class="toc-num">09</span><span class="toc-label">Moonlight</span></a></li>
@@ -452,21 +452,23 @@ vcgencmd measure_temp</code></pre>
         <p class="kicker"><span class="kicker-num">06</span> Fase 0 · preparación</p>
         <button class="done-btn" type="button" data-done="06" aria-pressed="false"><span class="done-icon" aria-hidden="true"></span><span class="done-text">Marcar como hecho</span></button>
       </div>
-      <h2 id="t-paso-06">Copiar la fase 0 y hacer un plan en seco</h2>
-      <p class="lede">La Pi no necesita el repo entero para la fase 0: con la carpeta <code>phase0/</code> le basta. <code>scp</code> la copia desde Windows y el runner se ejecuta en la Pi, que es la única que puede medir temperatura, mandos y emuladores.</p>
+      <h2 id="t-paso-06">Clona el repo en la Pi y haz un plan en seco</h2>
+      <p class="lede">La Pi se clona el repositorio directamente desde GitHub: nada de copiar carpetas a mano ni de arrastrar el proyecto entero por <code>scp</code>. Así las actualizaciones son un <code>git pull</code> y el mismo clon sirve para <code>phase0/</code> y para el menú. El runner se ejecuta en la Pi, que es la única que puede medir temperatura, mandos y emuladores.</p>
 
-      <h3><span class="h3-num">6.1</span>Copia la carpeta desde Windows</h3>
+      <h3><span class="h3-num">6.1</span>Clona el repositorio en la Pi (solo la primera vez)</h3>
       <figure class="term" data-shell="windows">
         <figcaption class="term-head">
           <span class="term-tag">Windows · PowerShell</span>
-          <span class="term-title">Copiar phase0/ a la Raspberry Pi</span>
-          <button class="copy-btn" type="button" data-copy aria-label="Copiar comando scp de phase0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="copy-label">Copiar</span></button>
+          <span class="term-title">Clonar emustream en la Raspberry Pi</span>
+          <button class="copy-btn" type="button" data-copy aria-label="Copiar comando para clonar el repo en la Pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="copy-label">Copiar</span></button>
         </figcaption>
-        <pre><code>scp -r E:\emustream\phase0 emustream@192.168.0.34:~/phase0</code></pre>
+        <pre><code>ssh emustream@192.168.0.34 "git clone https://github.com/s7lver2/emustream.git ~/emustream"
+ssh emustream@192.168.0.34 "ls ~/emustream/phase0"</code></pre>
       </figure>
+      <p>El repo es público, así que en la Pi no pide usuario ni token. La Raspberry ya trae <code>git</code> (2.39 en Raspberry Pi OS Bookworm); si en tu imagen faltara, instálalo antes con <code>ssh emustream@192.168.0.34 "sudo apt install -y git"</code>. El clon queda en <code>~/emustream</code> y la carpeta de la fase 0 en <code>~/emustream/phase0</code>.</p>
       <aside class="callout callout--warn">
-        <p class="callout-title">Si ya la habías copiado antes</p>
-        <p><code>scp -r</code> anida la carpeta dentro de la existente (<code>~/phase0/phase0</code>). Para empezar limpio, bórrala primero desde PowerShell y repite la copia: <code>ssh emustream@192.168.0.34 "rm -rf ~/phase0"</code>. Solo borra la copia de la Pi, no toca nada del repo.</p>
+        <p class="callout-title">Si ya tenías el repo clonado o una copia vieja</p>
+        <p>Para actualizarlo sin duplicar nada: <code>ssh emustream@192.168.0.34 "cd ~/emustream &amp;&amp; git pull --ff-only"</code>. Si en su día copiaste <code>phase0/</code> con <code>scp</code> y te sobra la copia vieja, bórrala: <code>ssh emustream@192.168.0.34 "rm -rf ~/phase0"</code>. Solo toca la copia de la Pi, no el repo.</p>
       </aside>
 
       <h3><span class="h3-num">6.2</span>Ejecuta el plan en seco (<code>--dry-run</code>)</h3>
@@ -477,7 +479,7 @@ vcgencmd measure_temp</code></pre>
           <span class="term-title">Lanzar el checklist en seco por SSH</span>
           <button class="copy-btn" type="button" data-copy aria-label="Copiar comando del checklist en seco"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="copy-label">Copiar</span></button>
         </figcaption>
-        <pre><code>ssh emustream@192.168.0.34 "cd ~/phase0 && bash runner/checklist --dry-run --out results/plan"</code></pre>
+        <pre><code>ssh emustream@192.168.0.34 "cd ~/emustream/phase0 && bash runner/checklist --dry-run --out results/plan"</code></pre>
       </figure>
       <p>La salida termina con un resumen parecido a este (los números cambian según lo que tengas instalado y los parámetros que pases):</p>
       <figure class="term" data-shell="pc">
@@ -487,7 +489,7 @@ vcgencmd measure_temp</code></pre>
           <button class="copy-btn" type="button" data-copy aria-label="Copiar ejemplo de salida del dry-run"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="copy-label">Copiar</span></button>
         </figcaption>
         <pre><code>Resultados: PASS=10 FAIL=0 WARN=4 SKIP=2 DRYRUN=2
-Markdown: /home/emustream/phase0/results/plan/checklist-&lt;run&gt;.md
+Markdown: /home/emustream/emustream/phase0/results/plan/checklist-&lt;run&gt;.md
 ESTADO: INCOMPLETO (hay SKIP o DRYRUN)</code></pre>
       </figure>
 
@@ -507,7 +509,7 @@ ESTADO: INCOMPLETO (hay SKIP o DRYRUN)</code></pre>
           </tbody>
         </table>
       </div>
-      <p>Por defecto se ejecutan <code>preflight,power,controller,moonlight,wol</code>; <code>emulators</code> solo entra con <code>--with-emulators</code> o <code>--stage all</code>. Cada ejecución escribe <code>results.tsv</code>, un <code>checklist-&lt;run&gt;.md</code> y un log por etapa dentro del directorio que pases con <code>--out</code>. Usa un <code>--out</code> distinto por tanda para no mezclar resultados.</p>
+      <p>Por defecto se ejecutan <code>preflight,power,controller,moonlight,wol</code>; <code>emulators</code> solo entra con <code>--with-emulators</code> o <code>--stage all</code>. Cada ejecución escribe <code>results.tsv</code>, un <code>checklist-&lt;run&gt;.md</code> y un log por etapa dentro del directorio que pases con <code>--out</code>. Usa un <code>--out</code> distinto por tanda para no mezclar resultados. <code>phase0/results/</code> está en <code>.gitignore</code>, así que puedes ejecutar en el clon de la Pi sin ensuciar el repo.</p>
 
       <aside class="callout">
         <p class="callout-title">Un PASS en seco no es una aprobación</p>
@@ -529,7 +531,7 @@ ESTADO: INCOMPLETO (hay SKIP o DRYRUN)</code></pre>
           <span class="term-title">Checklist de potencia y mando (≈5 min de carga de CPU)</span>
           <button class="copy-btn" type="button" data-copy aria-label="Copiar comandos de potencia y mando"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="copy-label">Copiar</span></button>
         </figcaption>
-        <pre><code>cd ~/phase0
+        <pre><code>cd ~/emustream/phase0
 bash runner/checklist --stage power,controller --yes \
   --power-stress 300 --controller-timeout 20 \
   --out results/potencia-mando</code></pre>
@@ -650,7 +652,7 @@ command -v retroarch64</code></pre>
           <span class="term-title">Checklist de emuladores · N64</span>
           <button class="copy-btn" type="button" data-copy aria-label="Copiar comando del checklist de N64"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="copy-label">Copiar</span></button>
         </figcaption>
-        <pre><code>cd ~/phase0
+        <pre><code>cd ~/emustream/phase0
 bash runner/checklist --stage emulators --with-emulators \
   --emu-system n64 --emu-bits both --emu-duration 900 \
   --rom ~/roms/juego.n64 \
@@ -744,7 +746,7 @@ cat /etc/moonlight/moonlight.conf 2&gt;/dev/null | grep -i fkms</code></pre>
           <span class="term-title">Checklist de Moonlight (5 min de stream · 1280×720 · 60 fps · 20 Mbps)</span>
           <button class="copy-btn" type="button" data-copy aria-label="Copiar comando del checklist de Moonlight"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="copy-label">Copiar</span></button>
         </figcaption>
-        <pre><code>cd ~/phase0
+        <pre><code>cd ~/emustream/phase0
 bash runner/checklist --stage moonlight \
   --host 192.168.0.50 --appid Emustream \
   --ml-mode auto --moonlight-duration 300 \
@@ -798,7 +800,7 @@ bash runner/checklist --stage moonlight \
           <span class="term-title">WoL por cable · 5 intentos, 30 s de espera</span>
           <button class="copy-btn" type="button" data-copy aria-label="Copiar comando de Wake-on-LAN por cable"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="copy-label">Copiar</span></button>
         </figcaption>
-        <pre><code>cd ~/phase0
+        <pre><code>cd ~/emustream/phase0
 bash runner/checklist --stage wol --wol-method wired \
   --wol-mac AA:BB:CC:DD:EE:FF --wol-ip 192.168.0.50 \
   --wol-attempts 5 --wol-wait 30 \
@@ -852,7 +854,7 @@ bash runner/checklist --stage wol --wol-method wired \
         <button class="done-btn" type="button" data-done="11" aria-pressed="false"><span class="done-icon" aria-hidden="true"></span><span class="done-text">Marcar como hecho</span></button>
       </div>
       <h2 id="t-paso-11">Recoger los resultados y cerrar la fase 0</h2>
-      <p class="lede">La fase 0 no existe hasta que los resultados salen de la Pi. Cada ejecución dejó su carpeta en <code>~/phase0/results/</code>; ahora se copian a <code>E:\emustream\work\pi-results</code>, que git ignora, y se revisan con calma.</p>
+      <p class="lede">La fase 0 no existe hasta que los resultados salen de la Pi. Cada ejecución dejó su carpeta en <code>~/emustream/phase0/results/</code>; ahora se copian a <code>E:\emustream\work\pi-results</code>, que git ignora, y se revisan con calma.</p>
 
       <h3><span class="h3-num">11.1</span>Tráete los resultados</h3>
       <figure class="term" data-shell="windows">
@@ -862,7 +864,7 @@ bash runner/checklist --stage wol --wol-method wired \
           <button class="copy-btn" type="button" data-copy aria-label="Copiar comandos para copiar los resultados"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="copy-label">Copiar</span></button>
         </figcaption>
         <pre><code>New-Item -ItemType Directory -Force E:\emustream\work | Out-Null
-scp -r emustream@192.168.0.34:~/phase0/results E:\emustream\work\pi-results</code></pre>
+scp -r emustream@192.168.0.34:~/emustream/phase0/results E:\emustream\work\pi-results</code></pre>
       </figure>
       <p>Si repites una tanda otro día, usa otro destino (<code>work\pi-results-2026-12-30</code>) o copia solo las carpetas nuevas. No mezcles resultados de fechas distintas sin etiquetarlos. Los archivos de <code>work/</code> no se commitean: <code>work/</code> está en <code>.gitignore</code> y debe seguir ahí.</p>
 
@@ -920,26 +922,21 @@ sudo usermod -aG input,video,render emustream</code></pre>
       </figure>
       <p>El grupo <code>render</code> se añade aquí por si tu imagen lo usa para <code>/dev/dri/renderD*</code>; <code>input</code> y <code>video</code> ya deberían venir del paso 05. Cierra la sesión SSH y vuelve a entrar para que los grupos nuevos se apliquen.</p>
 
-      <h3><span class="h3-num">12.2</span>Copia el menú y compila con la feature <code>sdl2</code></h3>
-      <figure class="term" data-shell="windows">
-        <figcaption class="term-head">
-          <span class="term-tag">Windows · PowerShell</span>
-          <span class="term-title">Copiar menu/ a la Pi</span>
-          <button class="copy-btn" type="button" data-copy aria-label="Copiar comando para copiar menu a la Pi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="copy-label">Copiar</span></button>
-        </figcaption>
-        <pre><code>scp -r E:\emustream\menu emustream@192.168.0.34:~/menu</code></pre>
-      </figure>
-      <p>Si ya la copiaste antes, bórrala primero para que no se anide: <code>ssh emustream@192.168.0.34 "rm -rf ~/menu"</code>. En la Pi:</p>
+      <h3><span class="h3-num">12.2</span>Actualiza el repo y compila con la feature <code>sdl2</code></h3>
+      <p>El repo ya está clonado en <code>~/emustream</code> desde el paso 06, así que el menú está en <code>~/emustream/menu</code>. Actualiza con <code>git pull</code> por si ha entrado algún cambio y compila:</p>
       <figure class="term" data-shell="pi">
         <figcaption class="term-head">
           <span class="term-tag">Raspberry Pi · SSH</span>
-          <span class="term-title">Pruebas y build de release con SDL2</span>
+          <span class="term-title">Actualizar el repo, probar y compilar el menú con SDL2</span>
           <button class="copy-btn" type="button" data-copy aria-label="Copiar comandos de compilación del menú"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="copy-label">Copiar</span></button>
         </figcaption>
-        <pre><code>cd ~/menu
+        <pre><code>cd ~/emustream
+git pull --ff-only
+cd menu
 cargo test --features sdl2
 cargo build --release --features sdl2</code></pre>
       </figure>
+      <p>Si no clonaste el repo en el paso 06, hazlo ahora: <code>git clone https://github.com/s7lver2/emustream.git ~/emustream</code> y sigue desde <code>cd ~/emustream/menu</code>. La primera vez que compiles en la Pi, <code>cargo</code> descarga los crates de <code>menu/Cargo.lock</code>; asegúrate de tener Rust en el <code>PATH</code> (<code>. "$HOME/.cargo/env"</code>).</p>
       <aside class="callout callout--warn">
         <p class="callout-title">La primera compilación en la Pi es lenta</p>
         <p>Con un 1 GB de RAM y una microSD, compilar Rust más los crates puede tardar bastante y acercarse al límite de memoria. No cortes el SSH. Si el compilador muere por falta de memoria, reintenta con <code>CARGO_BUILD_JOBS=1 cargo build --release --features sdl2</code> y activa swap temporal si no tienes.</p>
@@ -952,7 +949,7 @@ cargo build --release --features sdl2</code></pre>
           <span class="term-title">Ejecutar el menú a pantalla completa</span>
           <button class="copy-btn" type="button" data-copy aria-label="Copiar comando de arranque del menú con KMSDRM"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="copy-label">Copiar</span></button>
         </figcaption>
-        <pre><code>cd ~/menu
+        <pre><code>cd ~/emustream/menu
 SDL_VIDEODRIVER=kmsdrm SDL_AUDIODRIVER=dummy ./target/release/emustream-menu --fullscreen</code></pre>
       </figure>
       <ul class="clean-list">
@@ -967,7 +964,8 @@ SDL_VIDEODRIVER=kmsdrm SDL_AUDIODRIVER=dummy ./target/release/emustream-menu --f
           <span class="term-title">Prueba de humo de 30 fotogramas</span>
           <button class="copy-btn" type="button" data-copy aria-label="Copiar comando de prueba de humo del menú"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="copy-label">Copiar</span></button>
         </figcaption>
-        <pre><code>SDL_VIDEODRIVER=kmsdrm SDL_AUDIODRIVER=dummy ./target/release/emustream-menu --frames 30</code></pre>
+        <pre><code>cd ~/emustream/menu
+SDL_VIDEODRIVER=kmsdrm SDL_AUDIODRIVER=dummy ./target/release/emustream-menu --frames 30</code></pre>
       </figure>
 
       <h3><span class="h3-num">12.4</span>Si el backend SDL2 no arranca</h3>
@@ -1253,7 +1251,7 @@ grep -i fkms /etc/moonlight/moonlight.conf</code></pre>
         <details class="faq" id="faq-work">
           <summary>Los resultados no aparecen en <code>git status</code></summary>
           <div class="faq-body">
-            <p>Es lo correcto. <code>work/</code> está en <code>.gitignore</code> para que los resultados de hardware, logs y capturas no entren al repositorio. Cópialos a <code>E:\emustream\work\pi-results</code> y revisa allí los <code>checklist-*.md</code>. Tampoco deben entrar ROMs, BIOS, claves privadas ni contraseñas WiFi.</p>
+            <p>Es lo correcto. <code>work/</code> está en <code>.gitignore</code> para que los resultados de hardware, logs y capturas no entren al repositorio; en la Pi, <code>phase0/results/</code> también está ignorado. Cópialos a <code>E:\emustream\work\pi-results</code> y revisa allí los <code>checklist-*.md</code>. Tampoco deben entrar ROMs, BIOS, claves privadas ni contraseñas WiFi.</p>
           </div>
         </details>
       </div>

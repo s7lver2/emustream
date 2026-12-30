@@ -25,6 +25,18 @@ panel Tauri en Windows. La v1 son las fases 0-2 (retro + administración); el st
 - **`docs/guia-pi/`**: guía web estática y sin dependencias para preparar la Raspberry Pi de cero
   a menú; abrir `docs/guia-pi/index.html` en el navegador (ver `docs/guia-pi/README.md`).
 
+## Clonar
+
+Repositorio público: <https://github.com/s7lver2/emustream> (rama `master`). En Windows:
+
+```powershell
+git clone https://github.com/s7lver2/emustream.git E:\emustream
+```
+
+En la Raspberry Pi se clona igual y se ejecuta desde el propio clon (`~/emustream/phase0`,
+`~/emustream/menu`); las actualizaciones son `git pull --ff-only`. La guía paso a paso de la
+Pi está en `docs/guia-pi/index.html`.
+
 ## Quick start (sin hardware)
 
 ```bash

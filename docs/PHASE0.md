@@ -23,10 +23,14 @@ el operador apagar/encender el portátil a mano y contar los encendidos.
 
 ## Comandos
 
+En la Pi, el repo se clona directamente desde GitHub (`git clone https://github.com/s7lver2/emustream.git ~/emustream`)
+y todo se ejecuta desde `~/emustream/phase0`. Actualizar es `git pull --ff-only`; `phase0/results/`
+está en `.gitignore`.
+
 Plan sin ejecutar nada:
 
 ```bash
-cd phase0
+cd ~/emustream/phase0
 bash runner/checklist --dry-run
 ```
 

@@ -105,6 +105,13 @@ la cabecera muestra siempre mando conectado (es un equipo de pruebas).
 
 ## Compilar y ejecutar en Raspberry Pi OS Lite
 
+En la Pi el repo se clona directamente:
+
+```bash
+git clone https://github.com/s7lver2/emustream.git ~/emustream
+cd ~/emustream            # actualizar más tarde: git pull --ff-only
+```
+
 Paquetes necesarios (Raspberry Pi OS Lite, 32 o 64 bits):
 
 ```bash
@@ -113,7 +120,7 @@ sudo apt install -y build-essential pkg-config libsdl2-dev libudev-dev
 # Rust: https://rustup.rs (o el paquete rustc/cargo de la distro si es reciente)
 ```
 
-Compilación y pruebas en la Pi (dentro de `menu/`):
+Compilación y pruebas en la Pi (dentro de `~/emustream/menu`):
 
 ```bash
 cargo test --features sdl2            # pruebas sin ventana

@@ -4,6 +4,23 @@ Este documento explica cómo se verifica emustream **sin hardware real** y qué 
 para la Raspberry Pi / el portátil. La ejecución de fases 0, 3 y 4 requiere el equipo físico;
 no se declara aprobado nada que no se haya ejecutado.
 
+El repo público está en <https://github.com/s7lver2/emustream> (rama `master`). La Pi lo clona
+directamente en `~/emustream`; las actualizaciones se hacen con `git pull --ff-only`.
+
+## Estado de la Raspberry Pi (30 dic 2026)
+
+Primera conexión real con la Pi hecha, aún sin ejecutar las pruebas de hardware de fase 0:
+
+- Raspberry Pi OS Lite (Debian 12 bookworm, `aarch64`), kernel `6.12.119+rpt-rpi-v8`,
+  905 MB de RAM totales (~597 MB disponibles en reposo), 59 GB de microSD (51 GB libres).
+- `vcgencmd` operativo vía `raspi-utils` 20251002-1~bookworm (`raspi-utils-dt` + `libdtovl0`);
+  `libraspberrypi0` y `libraspberrypi-bin` ya no están instalados (el choque de `apt` del
+  `libdtovl0 : Breaks: libraspberrypi0` queda resuelto usando `raspi-utils`).
+- Reposo: `temp=38.6'C`, `throttled=0x0`. Grupos del usuario `emustream`: incluye `input`,
+  `video` y `render`. `git` 2.39.5 instalado.
+- Repo clonado en `~/emustream` y `phase0/runner/checklist --dry-run` ejecutado en la Pi.
+  Las etapas reales (potencia/mando, emuladores, Moonlight, WoL) siguen pendientes.
+
 ## Comandos rápidos
 
 ```bash
@@ -39,9 +56,9 @@ CLI. Si algo falla, el script imprime el resumen `PASS/FAIL/SKIP` y sale distint
 | `tests/acceptance.sh` | OK | 18 pass, 0 fail, 0 skip | Incluye smoke con `--root`, par de prueba y 12 juegos sembrados |
 | `phase0/runner/checklist --dry-run` | OK | 10 pass, 0 fail, 4 warn, 2 skip, 2 dry-run | Plan de preflight/potencia/mando; Moonlight/WoL se omiten sin host/MAC; INCOMPLETO hasta hardware |
 
-`make test` termina en 0. No se ejecutó nada en la Raspberry Pi ni contra el portátil:
-las pruebas de hardware (15 min de emuladores, Moonlight, WoL 5/5) siguen pendientes y
-deben hacerse en la Pi con el operador.
+`make test` termina en 0. Las pruebas de hardware (15 min de emuladores, Moonlight, WoL 5/5)
+siguen pendientes y deben hacerse en la Pi con el operador; de la Pi solo hay, por ahora, la
+toma de contacto de arriba y el plan en seco del repo clonado.
 
 ## Criterios de aceptación de esta entrega
 
@@ -58,7 +75,9 @@ deben hacerse en la Pi con el operador.
 ## Pendientes de hardware / spec
 
 - Lista final de juegos, modelo de mando y datos del portátil (spec §10).
-- Raspberry Pi OS 32/64 bits y elección Moonlight Qt/Embedded en fase 0.
+- La imagen instalada en la Pi es Raspberry Pi OS Lite de 64 bits (`aarch64`, bookworm); la
+  decisión 32 vs 64 para emuladores se toma con la prueba de 15 min, no por la imagen.
+- Elección Moonlight Qt/Embedded en fase 0.
 - Wake-on-LAN desde apagado con tapa cerrada (5/5) y descarte del WiFi si no funciona.
 - Prueba real de emuladores (15 min), audio y temperatura/throttling.
 - Streaming (fases 3-5): Wolf/Steam/Eden, despertar, tapa cerrada, control y pantalla en
