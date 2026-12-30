@@ -159,7 +159,7 @@ check_hardware() {
     _fail "hardware:arch" "arquitectura $ARCH, no ARM (aarch64/armv7l); no es la consola prevista"
     return 1
   fi
-  if [[ "$PI_MODEL" != *"3B+"* ]]; then
+  if [[ "$PI_MODEL" != *"3B+"* && "$PI_MODEL" != *"3 Model B Plus"* ]]; then
     _warn "hardware:modelo" "modelo detectado: ${PI_MODEL}; la especificacion pide Pi 3B+ (1 GB). Las medidas pueden no ser comparables"
   else
     _pass "hardware:pi" "${PI_MODEL} (${ARCH}, RAM ${RAM_MB:-?}MB)"

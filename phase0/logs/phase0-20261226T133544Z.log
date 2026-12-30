@@ -1,9 +1,0 @@
-13:35:44 [INFO] === check_controller | run=20261226T133544Z | host=pc-gamer ===
-13:35:45 [INFO] dry_run=0 asumir_si=0 resultados=/e/emustream/phase0/results log=/e/emustream/phase0/logs/phase0-20261226T133544Z.log
-13:35:45 [INFO] device=auto timeout=20s reconnect_timeout=90s no_reconnect=0 dry_run=0
-13:35:45 [INFO] ------------------------------------------------------------
-13:35:45 [INFO] check_controller: dispositivos de entrada
-13:35:45 [INFO] ------------------------------------------------------------
-13:35:45 [INFO] todos los dispositivos:
-13:35:45 [INFO] Resumen: PASS=0 FAIL=0 WARN=1 SKIP=0 DRYRUN=0
-13:35:45 [INFO] RESULTADO: PASS

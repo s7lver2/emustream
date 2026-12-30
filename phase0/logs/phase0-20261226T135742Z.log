@@ -1,8 +1,0 @@
-13:57:42 [INFO] === check_moonlight | run=20261226T135742Z | host=pc-gamer ===
-13:57:42 [INFO] dry_run=1 asumir_si=0 resultados=/e/emustream/phase0/results log=/e/emustream/phase0/logs/phase0-20261226T135742Z.log
-13:57:43 [INFO] host= appid= mode=qt 60fps 1280x720 20000kbps duration=300s dry_run=1
-13:57:43 [INFO] ------------------------------------------------------------
-13:57:43 [INFO] check_moonlight: dry-run
-13:57:43 [INFO] ------------------------------------------------------------
-13:57:43 [INFO] Resumen: PASS=0 FAIL=1 WARN=0 SKIP=0 DRYRUN=4
-13:57:43 [INFO] RESULTADO: FAIL

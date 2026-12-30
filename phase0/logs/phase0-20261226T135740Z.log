@@ -1,9 +1,0 @@
-13:57:40 [INFO] === check_power | run=20261226T135740Z | host=pc-gamer ===
-13:57:40 [INFO] dry_run=1 asumir_si=0 resultados=/e/emustream/phase0/results log=/e/emustream/phase0/logs/phase0-20261226T135740Z.log
-13:57:40 [INFO] max_temp=60C intervalo=5s stress=0s jobs=0 dry_run=1
-13:57:40 [INFO] modelo=desconocido arquitectura=x86_64 RAM_total=32689MB
-13:57:40 [INFO] ------------------------------------------------------------
-13:57:40 [INFO] check_power: dry-run
-13:57:40 [INFO] ------------------------------------------------------------
-13:57:41 [INFO] Resumen: PASS=0 FAIL=0 WARN=0 SKIP=0 DRYRUN=6
-13:57:41 [INFO] RESULTADO: PASS

@@ -1,3 +1,0 @@
-13:42:01 [INFO] === runner/checklist | run=20261226T134201Z | host=pc-gamer ===
-13:42:01 [INFO] dry_run=1 asumir_si=0 resultados=/e/emustream/phase0/results log=/e/emustream/phase0/results/phase0-20261226T134201Z.log
-13:42:01 [INFO] etapas requeridas: preflight,power,controller,moonlight,wol  quick=0 emu=both/both/900s power_stress=300

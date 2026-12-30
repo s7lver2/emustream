@@ -76,8 +76,16 @@ log INFO "device=${DEVICE:-auto} timeout=${TIMEOUT}s reconnect_timeout=${RECONNE
 # ---------------------------------------------------------------------------
 
 sys_attr() {
-  local dev="$1" attr="$2"
-  cat "/sys/class/input/${dev##*/}/$attr" 2>/dev/null || true
+  local dev="$1" attr="$2" base
+  base="/sys/class/input/${dev##*/}"
+  # Las capacidades (ev/abs/key) viven en device/capabilities/; el resto
+  # (name, uevent...) en el propio nodo o en device/.
+  for f in "$base/device/capabilities/$attr" "$base/$attr" "$base/device/$attr"; do
+    if [[ -r "$f" ]]; then
+      cat "$f" 2>/dev/null || true
+      return 0
+    fi
+  done
 }
 
 input_dev_name() {
@@ -88,19 +96,27 @@ input_dev_name() {
   ' /proc/bus/input/devices 2>/dev/null || true
 }
 
-# has_bit HEX_BITS BIT -> 0 si el bit esta puesto. Funciona con mascaras de mas
-# de 64 bits (el kernel usa hasta ~832 bits), que la aritmetica de bash no cubre.
+# has_bit BITS BIT -> 0 si el bit esta puesto. Acepta el formato de
+# /sys/class/input/*/device/capabilities/*: palabras hex de 64 bits separadas
+# por espacios, de la mas significativa (izquierda) a la menos (derecha).
+# La aritmetica de bash no cubre enteros de 300+ bits, por eso se indexa el
+# digito hexadecimal que contiene el bit.
 has_bit() {
-  local bits="${1:-}" bit="${2:-0}" n digit_idx digit dval shift
+  local bits="${1:-}" bit="${2:-0}" w i n word digit_idx digit dval shift
+  local -a words
   [[ -n "$bits" ]] || return 1
-  bits="${bits#0x}"
-  bits="${bits,,}"
-  n="${#bits}"
-  digit_idx=$(( n - 1 - bit / 4 ))
-  if (( digit_idx < 0 || digit_idx >= n )); then
-    return 1
-  fi
-  digit="${bits:digit_idx:1}"
+  bits="${bits//0x/}"
+  read -r -a words <<<"$bits"
+  n=${#words[@]}
+  (( n > 0 )) || return 1
+  w=$(( bit / 64 ))
+  i=$(( n - 1 - w ))          # palabras de derecha a izquierda
+  (( i >= 0 && i < n )) || return 1
+  word="${words[$i],,}"
+  while (( ${#word} < 16 )); do word="0$word"; done
+  (( ${#word} > 16 )) && word="${word: -16}"
+  digit_idx=$(( 16 - 1 - (bit % 64) / 4 ))
+  digit="${word:digit_idx:1}"
   case "$digit" in
     [0-9]) dval=$((10#$digit)) ;;
     [a-f]) dval=$((16#${digit})) ;;
@@ -115,7 +131,7 @@ has_bit() {
 
 has_key() {
   local bits
-  bits="$(sys_attr "$1" keys)"
+  bits="$(sys_attr "$1" key)"
   [[ -n "$bits" ]] && has_bit "$bits" "$2"
 }
 
@@ -435,8 +451,8 @@ else
 
   # Prueba funcional rapida tras reconectar: A y Start.
   ok=1
-  if ! probe_button "$NEW_PATH" "A tras reconectar" "304" "key"; then ok=0; fi
-  if ! probe_button "$NEW_PATH" "Start tras reconectar" "315" "key"; then ok=0; fi
+  if ! probe_button "$NEW_PATH" "reconexion:a" "A tras reconectar" "304" "key"; then ok=0; fi
+  if ! probe_button "$NEW_PATH" "reconexion:start" "Start tras reconectar" "315" "key"; then ok=0; fi
   if (( ok == 1 )); then
     _pass "reconexion" "$NEW_PATH responde a A y Start tras desconectar/reconectar"
   else

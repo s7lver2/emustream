@@ -56,6 +56,21 @@ if [ -f phase0/runner/checklist ]; then
     bad "runner/checklist ejecuta la etapa real (power)"; tail -20 "$TMPDIR/emustream-runner-real.log"
   fi
 fi
+if [ -f phase0/check_controller.sh ]; then
+  # Regresion: has_bit debe leer bitmaps sysfs de varias palabras (key del mando).
+  # Formato real de un Xbox 360: key="7cdb000000000000 0 0 0 0" (palabra mas
+  # significativa a la izquierda; BTN_SOUTH=304, BTN_C=306 ausente, BTN_START=315).
+  if eval "$(sed -n '/^has_bit()/,/^}/p' phase0/check_controller.sh)" \
+    && has_bit "7cdb000000000000 0 0 0 0" 304 \
+    && ! has_bit "7cdb000000000000 0 0 0 0" 306 \
+    && has_bit "7cdb000000000000 0 0 0 0" 315 \
+    && has_bit "3003f" 16 \
+    && ! has_bit "3003f" 6; then
+    ok "check_controller: has_bit con bitmaps sysfs multipalabra"
+  else
+    bad "check_controller: has_bit con bitmaps sysfs multipalabra"
+  fi
+fi
 if [ -f menu/Cargo.toml ] && [ -f service/Cargo.toml ] && [ -f panel/src-tauri/Cargo.toml ]; then
   ok "manifests Cargo presentes"
 else

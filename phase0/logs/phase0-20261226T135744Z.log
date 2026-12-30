@@ -1,5 +1,0 @@
-13:57:44 [INFO] === check_emulators | run=20261226T135744Z | host=pc-gamer ===
-13:57:44 [INFO] dry_run=1 asumir_si=0 resultados=/e/emustream/phase0/results log=/e/emustream/phase0/logs/phase0-20261226T135744Z.log
-13:57:44 [INFO] sistema=both bits=both duracion=900s intervalo=10s dry_run=1
-13:57:44 [INFO] SO=unknown arquitectura=x86_64 RAM_total=32689MB
-13:57:45 [INFO] Dry-run terminado: no se reprodujo ninguna sesion.
