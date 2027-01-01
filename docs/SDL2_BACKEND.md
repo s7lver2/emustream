@@ -123,10 +123,16 @@ sudo apt install -y build-essential pkg-config libsdl2-dev libudev-dev
 Compilación y pruebas en la Pi (dentro de `~/emustream/menu`):
 
 ```bash
-cargo test --features sdl2            # pruebas sin ventana
-cargo build --release --features sdl2 # binario con backend SDL2
+CARGO_PROFILE_DEV_DEBUG=0 CARGO_BUILD_JOBS=2 cargo test --features sdl2
+CARGO_BUILD_JOBS=2 cargo build --release --features sdl2 # binario con backend SDL2
 cargo build --release                 # build por defecto (winit/softbuffer), sigue verde
 ```
+
+En la Pi 3B+ (1 GB de RAM) **no conviene dejar los 4 núcleos ni lanzar el test y el build a la
+vez**: varios `rustc` (sobre todo `image`/`rav1e`/`winit`) llenan la swap y la Pi, incluido el
+WiFi/SSH, parece colgarse unos minutos. `CARGO_BUILD_JOBS=2` (o `1`) y
+`CARGO_PROFILE_DEV_DEBUG=0` evitan el thrashing; si el enlazado LTO del release aprieta, usa
+`CARGO_PROFILE_RELEASE_LTO=off` o prueba antes el binario de debug (`cargo build --features sdl2`).
 
 El crate `sdl2` usa `pkg-config`/`libsdl2-dev` para enlazar SDL2 del sistema (no se compila
 SDL2 embebido). `libudev-dev` hace falta para la detección de mandos/entrada de SDL2.

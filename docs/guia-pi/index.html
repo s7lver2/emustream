@@ -964,13 +964,13 @@ sudo usermod -aG input,video,render emustream</code></pre>
         <pre><code>cd ~/emustream
 git pull --ff-only
 cd menu
-cargo test --features sdl2
-cargo build --release --features sdl2</code></pre>
+CARGO_PROFILE_DEV_DEBUG=0 CARGO_BUILD_JOBS=2 cargo test --features sdl2
+CARGO_BUILD_JOBS=2 cargo build --release --features sdl2</code></pre>
       </figure>
       <p>Si no clonaste el repo en el paso 06, hazlo ahora: <code>git clone https://github.com/s7lver2/emustream.git ~/emustream</code> y sigue desde <code>cd ~/emustream/menu</code>. La primera vez que compiles en la Pi, <code>cargo</code> descarga los crates de <code>menu/Cargo.lock</code>; asegúrate de tener Rust en el <code>PATH</code> (<code>. "$HOME/.cargo/env"</code>).</p>
       <aside class="callout callout--warn">
         <p class="callout-title">La primera compilación en la Pi es lenta</p>
-        <p>Con un 1 GB de RAM y una microSD, compilar Rust más los crates puede tardar bastante y acercarse al límite de memoria. No cortes el SSH. Si el compilador muere por falta de memoria, reintenta con <code>CARGO_BUILD_JOBS=1 cargo build --release --features sdl2</code> y activa swap temporal si no tienes.</p>
+        <p>Con un 1 GB de RAM y una microSD, compilar Rust más los crates puede tardar bastante y acercarse al límite de memoria. No cortes el SSH y <strong>no dejes los 4 núcleos a la vez ni lances el test y el build a la vez</strong>: con varios <code>rustc</code> en paralelo se llena la swap y la Pi (incluido el WiFi/SSH) parece colgarse durante un rato. Usa <code>CARGO_BUILD_JOBS=2</code> (o <code>1</code>) y <code>CARGO_PROFILE_DEV_DEBUG=0</code> para los tests; si el enlazado de release sigue pesando, añade <code>CARGO_PROFILE_RELEASE_LTO=off</code> o compila primero el binario de depuración (<code>CARGO_BUILD_JOBS=2 cargo build --features sdl2</code>). Si el compilador muere por falta de memoria, activa swap temporal.</p>
       </aside>
 
       <h3><span class="h3-num">12.3</span>Arranca el menú sobre KMSDRM</h3>
