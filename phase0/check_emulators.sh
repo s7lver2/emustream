@@ -95,6 +95,27 @@ if [[ -n "$RAM_MB" && "$RAM_MB" -lt 900 ]]; then
   _warn "ram" "RAM total ${RAM_MB}MB: la pi debe tener 1024MB para el objetivo de 1GB"
 fi
 
+# En la Pi, PipeWire/WirePlumber suele elegir "bcm2835 Headphones" como sink por
+# defecto aunque el HDMI este conectado: RetroArch sale por ALSA "default" y el
+# sonido acaba en el jack, no en la tele. Avisamos para no confundirlo con un
+# fallo del emulador.
+check_audio_sink() {
+  if (( DRY_RUN == 1 )); then return 0; fi
+  if ! have wpctl; then
+    _warn "audio:sink" "sin wpctl (PipeWire/WirePlumber): comprueba el audio a mano (aplay -l; speaker-test -D default -c 2 -t sine -l 1)"
+    return 0
+  fi
+  local out sink
+  out="$(XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" wpctl status 2>/dev/null || true)"
+  sink="$(awk '/Sinks:/{f=1;next} /Sink endpoints:/{f=0} f && /\*/{print; exit}' <<<"$out" | sed 's/^[^0-9]*//')"
+  if grep -qi 'hdmi' <<<"$sink"; then
+    _pass "audio:sink" "sink por defecto hacia HDMI: $sink"
+  else
+    _warn "audio:sink" "el sink por defecto no parece HDMI (${sink:-desconocido}); si juegas en la tele no se oira: export XDG_RUNTIME_DIR=/run/user/$(id -u); wpctl status; wpctl set-default <id del sink HDMI> (guia paso 08)"
+  fi
+}
+check_audio_sink
+
 RETRO_BIN_32=""
 RETRO_BIN_64=""
 COR_FOUND=""

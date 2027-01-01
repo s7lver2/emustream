@@ -675,6 +675,24 @@ free -m</code></pre>
       </figure>
       <p>Para PS1 vale una imagen de disco que RetroArch pueda abrir (por ejemplo <code>.chd</code> o un <code>.cue</code> junto a su <code>.bin</code>); pasa siempre la ruta del archivo que abrirías tú. La BIOS es obligatoria para la prueba de PS1. N64 no necesita BIOS.</p>
 
+      <aside class="callout callout--warn">
+        <p class="callout-title">Si el juego va fluido pero no se oye nada</p>
+        <p>Antes de tocar RetroArch, mira dónde está saliendo el audio. Con PipeWire/WirePlumber, en la Pi el sink por defecto suele ser <code>bcm2835 Headphones</code> (el jack), no el HDMI de la tele; RetroArch usa ALSA <code>default</code> y acaba sonando en el jack. Comprueba el sink activo (marcado con <code>*</code>), cámbialo al HDMI y prueba un tono:</p>
+        <figure class="term" data-shell="pi">
+          <figcaption class="term-head">
+            <span class="term-tag">Raspberry Pi · SSH</span>
+            <span class="term-title">Llevar el audio al HDMI con PipeWire/WirePlumber</span>
+            <button class="copy-btn" type="button" data-copy aria-label="Copiar comandos para cambiar la salida de audio al HDMI"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="copy-label">Copiar</span></button>
+          </figcaption>
+          <pre><code>export XDG_RUNTIME_DIR=/run/user/$(id -u)
+wpctl status | sed -n '/Audio/,/Video/p'
+wpctl set-default &lt;id_del_sink_HDMI&gt;   # p. ej. 34; el que tenga "HDMI"
+wpctl set-volume &lt;id_del_sink_HDMI&gt; 0.6
+speaker-test -D default -c 2 -t sine -l 1   # Ctrl+C para parar</code></pre>
+        </figure>
+        <p>El cambio de sink se guarda en <code>~/.local/state/wireplumber/</code> y suele mover también el sonido del juego en marcha; si no, reinicia el juego. Si sigue sin oírse, revisa el volumen/entrada de la tele y que el cable no esté en un conector sin audio. El script de emuladores avisa con <code>WARN audio:sink</code> si el sink por defecto no parece HDMI.</p>
+      </aside>
+
       <h3><span class="h3-num">8.4</span>N64: una sesión de 15 min por arquitectura</h3>
       <figure class="term" data-shell="pi">
         <figcaption class="term-head">
