@@ -168,36 +168,32 @@ read_throttled() {
 QT_MAIN_HELP=""
 QT_STREAM_HELP=""
 QT_PAIR_HELP=""
+QT_HELP_TIMEOUT="${MOONLIGHT_HELP_TIMEOUT:-60}"
 
-qt_help() {
-  local what="$1" out=""
+# Carga la ayuda en la variable global correspondiente. Ojo: debe llamarse en
+# el shell actual (no dentro de $(...)), o la cache se perderia en el subshell.
+load_qt_help() {
+  local what="$1"
   case "$what" in
     main)
-      if [[ -z "$QT_MAIN_HELP" ]]; then
-        QT_MAIN_HELP="$(QT_QPA_PLATFORM=offscreen SDL_VIDEODRIVER=dummy timeout 60 "$QT_CMD_BIN" --help 2>&1 || true)"
-      fi
-      out="$QT_MAIN_HELP"
+      [[ -n "$QT_MAIN_HELP" ]] || \
+        QT_MAIN_HELP="$(QT_QPA_PLATFORM=offscreen SDL_VIDEODRIVER=dummy timeout "$QT_HELP_TIMEOUT" "$QT_CMD_BIN" --help 2>&1 || true)"
       ;;
     stream)
-      if [[ -z "$QT_STREAM_HELP" ]]; then
-        QT_STREAM_HELP="$(QT_QPA_PLATFORM=offscreen SDL_VIDEODRIVER=dummy timeout 60 "$QT_CMD_BIN" stream --help 2>&1 || true)"
-      fi
-      out="$QT_STREAM_HELP"
+      [[ -n "$QT_STREAM_HELP" ]] || \
+        QT_STREAM_HELP="$(QT_QPA_PLATFORM=offscreen SDL_VIDEODRIVER=dummy timeout "$QT_HELP_TIMEOUT" "$QT_CMD_BIN" stream --help 2>&1 || true)"
       ;;
     pair)
-      if [[ -z "$QT_PAIR_HELP" ]]; then
-        QT_PAIR_HELP="$(QT_QPA_PLATFORM=offscreen SDL_VIDEODRIVER=dummy timeout 60 "$QT_CMD_BIN" pair --help 2>&1 || true)"
-      fi
-      out="$QT_PAIR_HELP"
+      [[ -n "$QT_PAIR_HELP" ]] || \
+        QT_PAIR_HELP="$(QT_QPA_PLATFORM=offscreen SDL_VIDEODRIVER=dummy timeout "$QT_HELP_TIMEOUT" "$QT_CMD_BIN" pair --help 2>&1 || true)"
       ;;
   esac
-  printf '%s' "$out"
 }
 
 stream_flags_supported() {
-  local flag="$1" out
-  out="$(qt_help stream)"
-  grep -qE -- "(^|[[:space:]])${flag}([[:space:]]|<|$)" <<<"$out"
+  local flag="$1"
+  load_qt_help stream
+  grep -qE -- "(^|[[:space:]])${flag}([[:space:]]|<|$)" <<<"$QT_STREAM_HELP"
 }
 
 build_qt_command() {
@@ -262,14 +258,14 @@ check_moonlight_bin() {
 # (y si estamos pareados). Se ejecuta con Qt offscreen/SDL dummy para no
 # quedarse con KMS/DRM ni cambiar el modo de pantalla durante la consulta.
 qt_probe() {
-  local main_help out="" rc=0
+  local out="" rc=0
   [[ -n "$QT_BIN" ]] || return 1
-  main_help="$(qt_help main)"
-  if grep -qE '^[[:space:]]+ping([[:space:]]|$)' <<<"$main_help"; then
+  load_qt_help main
+  if grep -qE '^[[:space:]]+ping([[:space:]]|$)' <<<"$QT_MAIN_HELP"; then
     QT_QPA_PLATFORM=offscreen SDL_VIDEODRIVER=dummy timeout 20 "$QT_BIN" ping "$HOST" 2>&1
     return $?
   fi
-  if grep -qE '^[[:space:]]+list([[:space:]]|$)' <<<"$main_help"; then
+  if grep -qE '^[[:space:]]+list([[:space:]]|$)' <<<"$QT_MAIN_HELP"; then
     out="$(QT_QPA_PLATFORM=offscreen SDL_VIDEODRIVER=dummy timeout "${MOONLIGHT_LIST_TIMEOUT:-30}" "$QT_BIN" list "$HOST" 2>&1)" || rc=$?
     printf '%s' "$out"
     return "$rc"
@@ -316,10 +312,9 @@ ensure_paired() {
   fi
   log INFO "emparejando $HOST: sigue el PIN que aparezca y metelo en Sunshine (interfaz web del portatil)"
   local -a pair_args=(pair "$HOST")
-  local pair_help=""
-  pair_help="$(qt_help pair)"
+  load_qt_help pair
   if [[ -n "$PAIR_PIN" ]]; then
-    if grep -qE '(^|[[:space:]])--pin([[:space:]]|<|$)' <<<"$pair_help"; then
+    if grep -qE '(^|[[:space:]])--pin([[:space:]]|<|$)' <<<"$QT_PAIR_HELP"; then
       pair_args+=(--pin "$PAIR_PIN")
     else
       _warn "pareo" "esta CLI de Moonlight no admite --pin; se usa el PIN aleatorio que muestre pair"
