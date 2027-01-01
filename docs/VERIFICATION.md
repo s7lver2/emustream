@@ -62,6 +62,60 @@ Primera conexión real con la Pi hecha, aún sin ejecutar las pruebas de hardwar
   del kernel. `--list` reconoce el modo GameSir (`/dev/input/event3 GameSir GameSir-Cyclone
   Pro`). Queda repetir la prueba de reconexión con el arreglo.
 
+## Actualización de la Raspberry Pi (1 ene 2027)
+
+Puesta a punto de la Pi para emuladores y Moonlight (pasos 08–09 de la guía):
+
+- **Escritorio desactivado.** La imagen instalada traía escritorio (`labwc`/`lightdm`/`wf-panel`)
+  aunque la guía habla de Lite. `lightdm`/`labwc` retenían `/dev/dri/card0` y RetroArch fallaba
+  con `[KMS]: Error when switching mode`. Aplicado:
+  `sudo systemctl disable --now lightdm && sudo systemctl set-default multi-user.target`
+  (reversible con `enable --now lightdm`). En reposo quedan ~208 MB de RAM usados de 905 MB;
+  `tty1` mantiene autologin de `emustream`. El menú y RetroArch se lanzan en KMSDRM/GL.
+- **Paquetes y herramientas instalados:** `build-essential`, `pkg-config`, `libsdl2-dev` (2.32.11),
+  `libudev-dev` (252), `libsdl2-2.0-0`, `file`, `evtest`, `fuse2`/`fuse3`, `etherwake`,
+  `wakeonlan`, Rust/cargo 1.101.0.
+- **RetroArch y cores (aarch64).** No había paquetes `retroarch`/`libretro-*` en apt. Se instaló
+  RetroPie-Setup en `/opt/retropie-setup` (commit `506a499`) y por CLI:
+  `sudo ./retropie_packages.sh retroarch _auto_`, `lr-pcsx-rearmed`, `lr-mupen64plus-next`,
+  `lr-parallel-n64`. Resultado: RetroArch 1.19.1 en `/usr/local/bin/retroarch64` y cores
+  `*_libretro.so` en `/opt/retropie/libretrocores/`. Solo hay binario/cores de 64 bits: en la
+  Pi hay que usar `--emu-bits 64`; la pasada de 32 bits requiere imagen de 32 bits (la guía ya
+  lo contempla). El paquete independiente `pcsx-rearmed` no existe para `rpi3`; el core válido
+  es `lr-pcsx-rearmed` (libretro).
+- **RetroArch en KMS.** Con LightDM parado, RetroArch arranca con `video_driver="gl"` y
+  `audio_driver="alsa"` (features: SDL2/X11/EGL/KMS/ALSA sí; Wayland/PulseAudio no). Prueba de
+  10 s con `mupen64plus_next` y `~/roms/supermario64.n64`: modo KMS correcto y audio ALSA
+  sincrónico iniciado. El script `check_emulators.sh` pasa el core por `-L` y un
+  `--appendconfig` con esos drivers; para PS1 enlaza la BIOS con nombre canónico
+  (`scph1001.bin`, en minúsculas) dentro de un `system_directory` temporal, sin copiarla al repo.
+- **Montaje de pruebas en la Pi:** ROM `~/roms/supermario64.n64` (8 MB; internamente `.v64`
+  byteswapped) y BIOS `~/bios/SCPH1001.bin` (512 KB). `results/emuladores-n64` contiene una
+  salida parcial de una ejecución fallida anterior: borrar antes de repetir.
+- **Moonlight Qt 6.2.0** en `/usr/bin/moonlight-qt` (el binario no se llama `moonlight`). La CLI
+  tiene `list`, `pair`, `stream`, `quit` (sin `ping`); `stream` acepta `--resolution WxH`,
+  `--fps`, `--bitrate`, `--video-codec H.264`; `pair` acepta `--pin`. Sin X11/Wayland usa EGLFS
+  sobre KMS (necesita DRM libre). Cada arranque tarda 7–9 s (hasta ~30 s la ayuda en frío), por
+  eso `check_moonlight.sh` cachea la ayuda y la pide con `QT_QPA_PLATFORM=offscreen
+  SDL_VIDEODRIVER=dummy`. `qt_probe` usa `list <host>` con timeout; el pareo real con Sunshine
+  sigue pendiente.
+- **Runner y scripts (commits `f39f0b5` y `e7f3fa4`):** `runner/checklist` ya no lanza
+  emuladores en `--dry-run`, deduplica `--with-emulators`; `check_emulators.sh` localiza solo
+  cores `*_libretro.so` y pasa el core con `-L`; `check_moonlight.sh` adaptado a Moonlight Qt
+  6.x; `common.sh` define `XDG_RUNTIME_DIR` por SSH y `require_cmd` llama a `_pass` (no a un
+  `PASS` inexistente). `tests/acceptance.sh --quick` en Git Bash: **22 pass, 0 fail, 0 skip**
+  (incluye dry-run de emuladores y de Moonlight 6.x con binario simulado).
+- **Guía web (`docs/guia-pi/index.html`):** paso 08 con instalación CLI de RetroPie, `lr-*`,
+  aviso 32/64 bits, callout para desactivar LightDM/KMS y `--emu-bits 64`/`SCPH1001.bin`; paso
+  09 con CLI de Moonlight Qt 6.x (`moonlight-qt`, `--resolution`, `--video-codec H.264`,
+  `pair --pin`, `list` en vez de `ping`, EGLFS/KMS); paso 10 (`12.3`) menciona desactivar
+  LightDM. `README.md` y `docs/BRIEF.md` ya no prometen un directorio `scripts/` con
+  instaladores: la instalación está en la guía y la actualización en `emustreamctl`.
+- **Pendiente en la Pi:** sesiones reales de 15 min de N64 y PS1 con confirmación humana de
+  audio/velocidad (paso 08), repetir el barrido del mando con el arreglo de reconexión en modo
+  Xbox/XInput (`results/mando-3`), pareo y stream con Sunshine del portátil (paso 09) y WoL 5/5
+  (paso 10).
+
 ## Comandos rápidos
 
 ```bash
@@ -94,7 +148,7 @@ CLI. Si algo falla, el script imprime el resumen `PASS/FAIL/SKIP` y sale distint
 | `menu` | OK (`cargo build`/`cargo test`; `cargo build --release`) | 18 pass | Sanitización (2) + entrada/sesión/framebuffer/flags sin ventana (16); `--selftest` 52/52; export de 13 PNG 1280x720; ventana real winit/softbuffer: `--frames 30` presentó 30 frames y salió con 0. Backend SDL2: `cargo check --features sdl2` pasa, pero el enlazado en Windows falla por falta de `SDL2.lib`; sin probar en la Pi (ver `docs/SDL2_BACKEND.md`) |
 | `service` (`emustreamctl`) | OK (`cargo build`/`cargo test`) | 77 pass | Biblioteca, guardados (3 copias), avisos/cola, emparejamiento, actualizaciones/staging/rollback, energía, WoL/TCP |
 | `panel` (Tauri 2) | OK (`cargo check`/`cargo build`/`cargo test`) | 17 pass | Frontend vanilla; argv SSH, parsing JSON, códigos de salida y timeout; mock persistente en `panel/data` cuando no hay Pi; UI validada con mock (12 juegos, filtros, emparejamiento, avisos, control fase 5 deshabilitado); sin hardware real |
-| `tests/acceptance.sh` | OK | 18 pass, 0 fail, 0 skip | Incluye smoke con `--root`, par de prueba y 12 juegos sembrados |
+| `tests/acceptance.sh` | OK | 22 pass, 0 fail, 0 skip | Incluye smoke con `--root`, par de prueba, 12 juegos sembrados y dry-run de emuladores y Moonlight 6.x |
 | `phase0/runner/checklist --dry-run` | OK | 10 pass, 0 fail, 4 warn, 2 skip, 2 dry-run | Plan de preflight/potencia/mando; Moonlight/WoL se omiten sin host/MAC; INCOMPLETO hasta hardware |
 
 `make test` termina en 0. Las pruebas de hardware (15 min de emuladores, Moonlight, WoL 5/5)
@@ -116,9 +170,11 @@ toma de contacto de arriba y el plan en seco del repo clonado.
 ## Pendientes de hardware / spec
 
 - Lista final de juegos, modelo de mando y datos del portátil (spec §10).
-- La imagen instalada en la Pi es Raspberry Pi OS Lite de 64 bits (`aarch64`, bookworm); la
-  decisión 32 vs 64 para emuladores se toma con la prueba de 15 min, no por la imagen.
-- Elección Moonlight Qt/Embedded en fase 0.
+- La imagen instalada en la Pi es de 64 bits (`aarch64`, bookworm) y traía escritorio; ya está
+  desactivado y solo hay RetroArch/cores `aarch64`. La pasada de 32 bits para emuladores queda
+  pendiente de una imagen de 32 bits si se quiere comparar.
+- Elección Moonlight Qt/Embedded en fase 0: instalado Moonlight Qt 6.2.0 (`moonlight-qt`);
+  Embedded queda como plan B.
 - Wake-on-LAN desde apagado con tapa cerrada (5/5) y descarte del WiFi si no funciona.
 - Prueba real de emuladores (15 min), audio y temperatura/throttling.
 - Streaming (fases 3-5): Wolf/Steam/Eden, despertar, tapa cerrada, control y pantalla en
