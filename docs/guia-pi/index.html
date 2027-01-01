@@ -784,7 +784,7 @@ bash runner/checklist --stage moonlight \
   --out results/moonlight</code></pre>
       </figure>
       <ul class="clean-list">
-        <li><strong>Emparejamiento:</strong> si el portátil no está emparejado, el script ejecuta <code>moonlight-qt pair 192.168.0.50</code> (o <code>moonlight pair</code> si existe el enlace) y muestra un PIN de 4 dígitos; introdúcelo en la interfaz web de Sunshine del portátil. También puedes pasar el PIN con <code>--pair-pin 1234</code> o emparejar antes a mano y repetir la etapa. Si ya estabas emparejado, el script lo detecta consultando <code>moonlight-qt list 192.168.0.50</code> (la CLI 6.x no tiene <code>ping</code>).</li>
+        <li><strong>Emparejamiento:</strong> si el portátil no está emparejado, el script ejecuta <code>moonlight-qt pair 192.168.0.50</code> (o <code>moonlight pair</code> si existe el enlace) y muestra un PIN de 4 dígitos; introdúcelo en la interfaz web de Sunshine del portátil. Si no tienes terminal interactiva (o quieres fijar el PIN), añade <code>--pair-pin 1234</code> al comando del runner (se pasa tal cual a <code>moonlight-qt pair --pin</code>), o empareja antes a mano y repite la etapa. Si ya estabas emparejado, el script lo detecta consultando <code>moonlight-qt list 192.168.0.50</code> (la CLI 6.x no tiene <code>ping</code>).</li>
         <li><strong>No pongas <code>--yes</code>:</strong> al terminar los 300 s el script pregunta si se jugó fluido y si el audio fue continuo. Esas respuestas son el criterio de “jugable”; contéstalas con la tele delante.</li>
         <li><strong>Mientras dura:</strong> juega de verdad desde la Pi, con la tele encendida, y no lances la prueba si Ella está usando la consola o el portátil está ocupado con otra cosa.</li>
       </ul>

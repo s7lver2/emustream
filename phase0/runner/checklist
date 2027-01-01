@@ -43,6 +43,8 @@ ML_HOST=""
 ML_APPID=""
 ML_PLAYABLE_CONFIRMED=0
 ML_AUDIO_CONFIRMED=0
+ML_PAIR_PIN=""
+ML_QT_BIN=""
 WOL_METHOD="wired"
 WOL_MAC=""
 WOL_IP=""
@@ -84,6 +86,8 @@ Moonlight:
   --appid ID|NOMBRE          App en Sunshine (obligatorio para la etapa).
   --ml-mode qt|embedded|auto (por defecto auto: Qt y fallback Embedded/fkms).
   --moonlight-duration S     (por defecto 300).
+  --pair-pin PIN             PIN de 4 digitos para moonlight-qt pair (si la CLI lo admite).
+  --qt-bin RUTA              Binario de Moonlight Qt (por defecto moonlight o moonlight-qt).
   --playable-confirmed       El operador ya confirmo que fue jugable.
   --audio-confirmed          El operador ya confirmo audio continuo.
 
@@ -134,6 +138,8 @@ while (( $# > 0 )); do
     --appid) [[ $# -ge 2 ]] || { printf 'Falta el valor de --appid\n' >&2; exit 2; }; ML_APPID="$2"; shift 2 ;;
     --ml-mode) [[ $# -ge 2 ]] || { printf 'Falta el valor de --ml-mode\n' >&2; exit 2; }; ML_MODE="$2"; shift 2 ;;
     --moonlight-duration) [[ $# -ge 2 ]] || { printf 'Falta el valor de --moonlight-duration\n' >&2; exit 2; }; ML_DURATION="$2"; shift 2 ;;
+    --pair-pin) [[ $# -ge 2 ]] || { printf 'Falta el valor de --pair-pin\n' >&2; exit 2; }; ML_PAIR_PIN="$2"; shift 2 ;;
+    --qt-bin) [[ $# -ge 2 ]] || { printf 'Falta el valor de --qt-bin\n' >&2; exit 2; }; ML_QT_BIN="$2"; shift 2 ;;
     --playable-confirmed) ML_PLAYABLE_CONFIRMED=1; shift ;;
     --audio-confirmed) ML_AUDIO_CONFIRMED=1; shift ;;
     --wol-method) [[ $# -ge 2 ]] || { printf 'Falta el valor de --wol-method\n' >&2; exit 2; }; WOL_METHOD="$2"; shift 2 ;;
@@ -282,6 +288,8 @@ stage_moonlight() {
     return 0
   fi
   args=(--host "$ML_HOST" --appid "$ML_APPID" --mode "$ML_MODE" --duration "$ML_DURATION" --interval "$ML_INTERVAL")
+  if [[ -n "$ML_PAIR_PIN" ]]; then args+=(--pair-pin "$ML_PAIR_PIN"); fi
+  if [[ -n "$ML_QT_BIN" ]]; then args+=(--qt-bin "$ML_QT_BIN"); fi
   if (( ML_PLAYABLE_CONFIRMED == 1 )); then args+=(--playable-confirmed); fi
   if (( ML_AUDIO_CONFIRMED == 1 )); then args+=(--audio-confirmed); fi
   run_child moonlight "$PHASE0_DIR/check_moonlight.sh" "${args[@]}"
