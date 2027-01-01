@@ -168,7 +168,7 @@ read_throttled() {
 QT_MAIN_HELP=""
 QT_STREAM_HELP=""
 QT_PAIR_HELP=""
-QT_HELP_TIMEOUT="${MOONLIGHT_HELP_TIMEOUT:-60}"
+QT_HELP_TIMEOUT="${MOONLIGHT_HELP_TIMEOUT:-120}"
 
 # Carga la ayuda en la variable global correspondiente. Ojo: debe llamarse en
 # el shell actual (no dentro de $(...)), o la cache se perderia en el subshell.
