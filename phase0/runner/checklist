@@ -119,7 +119,7 @@ while (( $# > 0 )); do
     fi
     shift 2 ;;
     --skip) [[ $# -ge 2 ]] || { printf 'Falta el valor de --skip\n' >&2; exit 2; }; for s in $(tr ',' ' ' <<<"$2"); do STAGES_WANTED=" ${STAGES_WANTED// *$s* / } "; done; shift 2 ;;
-    --with-emulators) STAGES_WANTED="$STAGES_WANTED emulators "; shift ;;
+    --with-emulators) case "$STAGES_WANTED" in *" emulators "*) ;; *) STAGES_WANTED="$STAGES_WANTED emulators " ;; esac; shift ;;
     --quick) QUICK=1; STAGES_WANTED=" preflight power controller moonlight wol "; POWER_STRESS=0; ML_DURATION=120; shift ;;
     --emu-system) [[ $# -ge 2 ]] || { printf 'Falta el valor de --emu-system\n' >&2; exit 2; }; EMU_SYSTEM="$2"; shift 2 ;;
     --emu-bits) [[ $# -ge 2 ]] || { printf 'Falta el valor de --emu-bits\n' >&2; exit 2; }; EMU_BITS="$2"; shift 2 ;;
@@ -260,7 +260,7 @@ stage_preflight() {
   fi
   have vcgencmd || _warn "preflight:vcgencmd" "no hay vcgencmd: la termica/throttling solo se medira en la Pi"
   have evtest || _warn "preflight:evtest" "no hay evtest: la prueba de mando fallara en este equipo"
-  have moonlight || _warn "preflight:moonlight" "no hay moonlight: la prueba de streaming fallara en este equipo"
+  have moonlight || have moonlight-qt || _warn "preflight:moonlight" "no hay moonlight ni moonlight-qt: la prueba de streaming fallara en este equipo"
   have etherwake || have wakeonlan || _warn "preflight:wol" "no hay etherwake ni wakeonlan: la prueba WoL fallara"
   return $(( ok == 1 ? 0 : 1 ))
 }
@@ -368,13 +368,13 @@ stage_emulators() {
   if (( EMU_DURATION < 900 )); then
     _warn "emulators:duracion" "duracion ${EMU_DURATION}s < 900s: no cumple el criterio de 15 min; es una prueba humo"
   fi
-  log INFO "emuladores: $sesiones sesiones x ${EMU_DURATION}s (~$mins min), sistema=$EMU_SYSTEM bits=$EMU_BITS"
+  log INFO "emuladores: $sessions sesiones x ${EMU_DURATION}s (~$mins min), sistema=$EMU_SYSTEM bits=$EMU_BITS"
   if [[ -z "$EMU_ROM" ]] && (( DRY_RUN == 0 )); then
     _skip "emulators:rom" "falta --rom (y --bios para PS1): sin medio no hay sesion que ejecutar"
     return 0
   fi
 
-  if (( ASSUME_YES == 0 )); then
+  if (( ASSUME_YES == 0 && DRY_RUN == 0 )); then
     if [[ ! -t 0 ]]; then
       _skip "emulators:confirm" "sin terminal y sin --yes: no se arranca una prueba de $((mins * 60))s sin confirmacion"
       return 0

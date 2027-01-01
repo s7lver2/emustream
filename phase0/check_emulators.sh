@@ -146,7 +146,10 @@ detect_retro_bins() {
 
 find_core() {
   local pattern="$1" hit=""
-  hit="$(find /usr/lib /usr/local/lib /opt /lib -type f -iname "$pattern" 2>/dev/null | head -n 1 || true)"
+  # Solo cores libretro (*_libretro.so): evita confundir el binario o los
+  # plugins del mupen64plus independiente con un core de RetroArch.
+  hit="$(find /opt/retropie/libretrocores /usr/lib /usr/local/lib /opt /lib \
+    -type f -iname '*_libretro.so' -iname "$pattern" 2>/dev/null | head -n 1 || true)"
   printf '%s' "$hit"
 }
 
@@ -162,7 +165,7 @@ pick_core() {
   fi
   case "$system" in
     n64)
-      for p in 'mupen64plus-next*' 'mupen64plus*' 'parallel-n64*' 'parallel_n64*'; do
+      for p in 'mupen64plus_next*' 'mupen64plus-next*' 'mupen64plus*' 'parallel_n64*' 'parallel-n64*'; do
         hit="$(find_core "$p")"
         [[ -n "$hit" ]] && break
       done
@@ -209,11 +212,11 @@ check_media() {
 }
 
 make_conf() {
-  local out="$1" core="$2"
+  local out="$1"
   {
     printf '# Generado por check_emulators.sh el %s\n' "$(now_iso)"
+    printf '# El core se pasa con -L en la linea de comandos; aqui solo van video/audio.\n'
     printf '# Ajusta video_driver/audio_driver si tu imagen usa KMS o PipeWire/PulseAudio.\n'
-    printf 'core = "%s"\n' "$core"
     printf 'video_fullscreen = "true"\n'
     printf 'audio_driver = "alsa"\n'
     printf 'video_driver = "gl"\n'
@@ -252,9 +255,14 @@ run_session() {
   local -a reasons=()
   local t0 end mon emu rc=0 elapsed max_temp="" th_nonzero=0 final_th="" underruns="" kernel_ok=0
 
-  make_conf "$conf" "$core"
-  write_command "$cmdfile" "$bin" --appendconfig "$conf" "$rom"
+  make_conf "$conf"
+  write_command "$cmdfile" "$bin" -L "$core" --appendconfig "$conf" "$rom"
   log INFO "[$tag] comando: $(tr '\n' ' ' <"$cmdfile")"
+
+  if (( DRY_RUN == 1 )); then
+    _dryrun "$tag" "comando preparado: $(tr '\n' ' ' <"$cmdfile")"
+    return 0
+  fi
 
   t0=$(date +%s)
   end=$((t0 + DURATION + 30))
@@ -264,7 +272,7 @@ run_session() {
 
   log INFO "[$tag] reproduciendo por ${DURATION}s: juega a velocidad normal y verifica el audio."
   set +e
-  "$bin" --appendconfig "$conf" "$rom" >"$elog" 2>&1 &
+  "$bin" -L "$core" --appendconfig "$conf" "$rom" >"$elog" 2>&1 &
   emu=$!
   while kill -0 "$emu" 2>/dev/null; do
     if (( $(date +%s) - t0 >= DURATION )); then break; fi
@@ -289,11 +297,6 @@ run_session() {
     kernel_ok=0
   else
     kernel_ok=1
-  fi
-
-  if (( DRY_RUN == 1 )); then
-    _dryrun "$tag" "comando preparado: $(tr '\n' ' ' <"$cmdfile")"
-    return 0
   fi
 
   (( elapsed >= DURATION - 2 )) || { ok=0; reasons+=("sesion corta: ${elapsed}s < ${DURATION}s (rc=$rc)"); }

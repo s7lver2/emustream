@@ -34,6 +34,8 @@ FALLBACK=0
 EMBEDDED_BIN="moonlight-embedded"
 EMBEDDED_CONFIG="/etc/moonlight/moonlight.conf"
 EMBEDDED_BIN_OVERRIDE=""
+QT_BIN_OVERRIDE=""
+PAIR_PIN=""
 
 usage() {
   cat <<EOF
@@ -56,6 +58,8 @@ Opciones:
   --min-free-mb N        RAM libre minima durante el stream (por defecto: 256).
   --pair                 Empareja con Sunshine si hace falta (por defecto).
   --no-pair              No emparejar; falla si no esta pareado.
+  --pair-pin PIN         PIN de 4 digitos para la CLI de Moonlight Qt (si la admite).
+  --qt-bin RUTA          Binario de Moonlight Qt (por defecto: moonlight o moonlight-qt).
   --playable-confirmed   El operador ya confirma que fue jugable (no preguntar).
   --audio-confirmed     El operador ya confirma audio continuo (no preguntar).
   --fallback            En modo qt, probar Embedded si Qt falla.
@@ -93,6 +97,8 @@ while (( $# > 0 )); do
     --min-free-mb) [[ $# -ge 2 ]] || { printf 'Falta el valor de --min-free-mb\n' >&2; exit 2; }; MIN_FREE_MB="$2"; shift 2 ;;
     --pair) PAIR=1; shift ;;
     --no-pair) PAIR=0; shift ;;
+    --pair-pin) [[ $# -ge 2 ]] || { printf 'Falta el valor de --pair-pin\n' >&2; exit 2; }; PAIR_PIN="$2"; shift 2 ;;
+    --qt-bin) [[ $# -ge 2 ]] || { printf 'Falta el valor de --qt-bin\n' >&2; exit 2; }; QT_BIN_OVERRIDE="$2"; shift 2 ;;
     --playable-confirmed) PLAYABLE_CONFIRMED=1; shift ;;
     --audio-confirmed) AUDIO_CONFIRMED=1; shift ;;
     --fallback) FALLBACK=1; shift ;;
@@ -119,6 +125,18 @@ log INFO "host=$HOST appid=$APPID mode=$MODE ${FPS}fps ${WIDTH}x${HEIGHT} ${BITR
 if [[ -n "$EMBEDDED_BIN_OVERRIDE" ]]; then
   EMBEDDED_BIN="$EMBEDDED_BIN_OVERRIDE"
 fi
+
+resolve_qt_bin() {
+  if [[ -n "$QT_BIN_OVERRIDE" ]]; then printf '%s' "$QT_BIN_OVERRIDE"; return 0; fi
+  if have moonlight; then printf 'moonlight'; return 0; fi
+  if have moonlight-qt; then printf 'moonlight-qt'; return 0; fi
+  return 1
+}
+
+# El paquete oficial moonlight-qt 6.x instala el binario "moonlight-qt", no
+# "moonlight". Preferimos "moonlight" si existe y caemos a "moonlight-qt".
+QT_BIN="$(resolve_qt_bin || true)"
+QT_CMD_BIN="${QT_BIN:-moonlight}"
 
 # ---------------------------------------------------------------------------
 # Utilidades
@@ -151,15 +169,20 @@ stream_flags_supported() {
 }
 
 build_qt_command() {
-  # Salida: un array global QT_CMD.
-  QT_CMD=(moonlight stream "$HOST" "$APPID" --fps "$FPS" --bitrate "$BITRATE")
-  if stream_flags_supported moonlight --width; then
+  # Salida: un array global QT_CMD. Moonlight Qt 6.x usa --resolution WxH y
+  # --video-codec H.264; versiones anteriores usaban --width/--height y --codec.
+  QT_CMD=("$QT_CMD_BIN" stream "$HOST" "$APPID" --fps "$FPS" --bitrate "$BITRATE")
+  if stream_flags_supported "$QT_CMD_BIN" --width; then
     QT_CMD+=(--width "$WIDTH" --height "$HEIGHT")
+  elif stream_flags_supported "$QT_CMD_BIN" --resolution; then
+    QT_CMD+=(--resolution "${WIDTH}x${HEIGHT}")
   else
     WARN_NO_RESOLUTION=1
   fi
-  if stream_flags_supported moonlight --codec; then
+  if stream_flags_supported "$QT_CMD_BIN" --codec; then
     QT_CMD+=(--codec h264)
+  elif stream_flags_supported "$QT_CMD_BIN" --video-codec; then
+    QT_CMD+=(--video-codec H.264)
   else
     WARN_NO_CODEC=1
   fi
@@ -183,7 +206,12 @@ check_host() {
 
 check_moonlight_bin() {
   local bin="$1" label="$2"
-  if have "$bin"; then
+  if [[ "$bin" == */* ]]; then
+    if [[ -x "$bin" ]]; then
+      _pass "dependencia:$label" "$bin"
+      return 0
+    fi
+  elif have "$bin"; then
     _pass "dependencia:$label" "$(command -v "$bin")"
     return 0
   fi
@@ -195,17 +223,34 @@ check_moonlight_bin() {
   return 1
 }
 
+# Moonlight Qt 6.x ya no trae 'ping' (acciones: list, quit, stream, pair).
+# Si hay ping se usa; si no, 'list <host>' sirve para saber si el host responde.
+qt_probe() {
+  local out="" rc=0
+  [[ -n "$QT_BIN" ]] || return 1
+  if "$QT_BIN" --help 2>&1 | grep -qE '^[[:space:]]+ping[[:space:]]'; then
+    "$QT_BIN" ping "$HOST" 2>&1
+    return $?
+  fi
+  if "$QT_BIN" list --help >/dev/null 2>&1; then
+    out="$(timeout 15 "$QT_BIN" list "$HOST" 2>&1)" || rc=$?
+    printf '%s' "$out"
+    return "$rc"
+  fi
+  return 1
+}
+
 check_host_reach() {
   local out
-  if ! have moonlight; then
-    _warn "host:alcanzable" "no hay moonlight para ejecutar 'moonlight ping'; comprueba Sunshine y la red a mano"
+  if [[ -z "$QT_BIN" ]]; then
+    _warn "host:alcanzable" "no hay moonlight ni moonlight-qt para consultar el host; comprueba Sunshine y la red a mano"
     return 1
   fi
-  if out="$(moonlight ping "$HOST" 2>&1)"; then
-    _pass "host:alcanzable" "moonlight ping OK ($HOST)"
+  if out="$(qt_probe)"; then
+    _pass "host:alcanzable" "el host responde ($HOST)"
     return 0
   fi
-  _warn "host:alcanzable" "moonlight ping fallo para $HOST: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-300)"
+  _warn "host:alcanzable" "consulta al host fallo para $HOST: $(printf '%s' "$out" | tr '\n' ' ' | cut -c1-300)"
   log INFO "comprueba que Sunshine esta escuchando en el portatile, la IP es correcta y el pareado esta hecho"
   return 1
 }
@@ -213,10 +258,10 @@ check_host_reach() {
 ensure_paired() {
   local deadline tries=0
   if (( PAIR == 0 )); then
-    _warn "pareo" "omizado con --no-pair"
+    _warn "pareo" "omitido con --no-pair"
     return 1
   fi
-  if have moonlight && moonlight ping "$HOST" >/dev/null 2>&1; then
+  if qt_probe >/dev/null 2>&1; then
     _pass "pareo" "el host ya esta pareado y responde"
     return 0
   fi
@@ -224,23 +269,23 @@ ensure_paired() {
     _dryrun "pareo" "ejecutaria 'moonlight pair $HOST' y esperaria la confirmation en el portatile"
     return 1
   fi
-  if ! have moonlight; then
-    _fail "pareo" "no hay moonlight para emparejar; instala el cliente Moonlight"
+  if [[ -z "$QT_BIN" ]]; then
+    _fail "pareo" "no hay moonlight ni moonlight-qt para emparejar; instala el cliente Moonlight"
     return 1
   fi
-  log INFO "emparejando $HOST: sigue el PIN en la pantalla/interface de Sunshine del portatile"
-  log INFO "si el portatile no muestra el PIN, abre su interfaz web/local de Sunshine y empareja a mano"
-  moonlight pair "$HOST" >"$RESULTS_DIR/pair.log" 2>&1 || true
-  cat "$RESULTS_DIR/pair.log" 2>/dev/null || true
   if [[ ! -t 0 ]]; then
-    _fail "pareo" "no hay terminal para completar el pareo; ejecuta en la Pi con pantalla o confirma el pareo a mano y usa --pair"
+    _fail "pareo" "no hay terminal para ver el PIN del pareo; ejecuta en la Pi con terminal o empareja a mano"
     return 1
   fi
-  log INFO "completa el pareo en el portatile y pulsa Enter cuando este hecho (max ${RECONNECT_TIMEOUT:-120}s)"
-  read -r _ || true
+  log INFO "emparejando $HOST: sigue el PIN que aparezca y metelo en Sunshine (interfaz web del portatil)"
+  local -a pair_args=(pair "$HOST")
+  if [[ -n "$PAIR_PIN" ]] && "$QT_BIN" pair --help 2>&1 | grep -q -- '--pin'; then
+    pair_args+=(--pin "$PAIR_PIN")
+  fi
+  "$QT_BIN" "${pair_args[@]}" 2>&1 | tee "$RESULTS_DIR/pair.log" || true
   deadline=$(( $(date +%s) + ${MOONLIGHT_PAIR_WAIT:-120} ))
   while (( $(date +%s) < deadline )); do
-    if moonlight ping "$HOST" >/dev/null 2>&1; then
+    if qt_probe >/dev/null 2>&1; then
       _pass "pareo" "emparejado y reachable tras la confirmacion"
       return 0
     fi
@@ -413,7 +458,7 @@ embedded_command() {
 if (( DRY_RUN == 1 )); then
   section "check_moonlight: dry-run"
   check_host || true
-  check_moonlight_bin moonlight qt || true
+  check_moonlight_bin "$QT_CMD_BIN" qt || true
   check_moonlight_bin "$EMBEDDED_BIN" embedded || true
   build_qt_command
   _dryrun "stream-qt" "ejecutaria: $(printf '%q ' "${QT_CMD[@]}") durante ${DURATION}s y mediria temp/throttled/RAM"
@@ -435,7 +480,7 @@ if have vcgencmd; then _pass "dependencia:vcgencmd" "$(command -v vcgencmd)"; el
 if have free; then _pass "dependencia:free" "$(command -v free)"; else _warn "dependencia:free" "sin free: la libreria de RAM se tomara de /proc/meminfo si es posible"; fi
 
 if ! check_host_reach; then
-  log INFO "aunque el ping falle, el pareo puede arreglarlo; se continua si hay moonlight"
+  log INFO "aunque la consulta al host falle, el pareo puede arreglarlo; se continua si hay moonlight"
 fi
 if ! ensure_paired; then
   _fail "pareo" "no se pudo asegurar el pareo con Sunshine; sin eso no hay stream valido"
@@ -457,7 +502,7 @@ fi
 
 # Modo qt o auto: primero Qt.
 section "check_moonlight: Moonlight Qt"
-if ! check_moonlight_bin moonlight qt; then
+if ! check_moonlight_bin "$QT_CMD_BIN" qt; then
   if (( USE_FALLBACK == 0 )); then
     _fail "moonlight" "falta Moonlight Qt y el fallback esta desactivado (usa --mode auto o --fallback)"
     finish
@@ -485,7 +530,7 @@ if (( WARN_NO_RESOLUTION == 1 )); then
   log WARN "la CLI no expone --width/--height; la resolucion se tomara de la configuracion del cliente"
 fi
 if (( WARN_NO_CODEC == 1 )); then
-  log WARN "la CLI no expone --codec; verifica H.264 en la app Moonlight"
+  log WARN "la CLI no expone --codec ni --video-codec; verifica H.264 en la app Moonlight"
 fi
 
 if run_stream "qt" "${QT_CMD[@]}"; then
