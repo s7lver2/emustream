@@ -161,31 +161,65 @@ read_throttled() {
   printf '%s' "${v:-NA}"
 }
 
+# La CLI de Moonlight Qt inicializa Qt/SDL aunque solo se pida --help. Sin
+# display usa EGLFS y cambia el modo de pantalla, asi que las ayudas se piden
+# con el plugin "offscreen" y SDL de video dummy (no toca KMS/DRM). Se cachean
+# porque en la Pi cada arranque de moonlight-qt tarda varios segundos.
+QT_MAIN_HELP=""
+QT_STREAM_HELP=""
+QT_PAIR_HELP=""
+
+qt_help() {
+  local what="$1" out=""
+  case "$what" in
+    main)
+      if [[ -z "$QT_MAIN_HELP" ]]; then
+        QT_MAIN_HELP="$(QT_QPA_PLATFORM=offscreen SDL_VIDEODRIVER=dummy timeout 60 "$QT_CMD_BIN" --help 2>&1 || true)"
+      fi
+      out="$QT_MAIN_HELP"
+      ;;
+    stream)
+      if [[ -z "$QT_STREAM_HELP" ]]; then
+        QT_STREAM_HELP="$(QT_QPA_PLATFORM=offscreen SDL_VIDEODRIVER=dummy timeout 60 "$QT_CMD_BIN" stream --help 2>&1 || true)"
+      fi
+      out="$QT_STREAM_HELP"
+      ;;
+    pair)
+      if [[ -z "$QT_PAIR_HELP" ]]; then
+        QT_PAIR_HELP="$(QT_QPA_PLATFORM=offscreen SDL_VIDEODRIVER=dummy timeout 60 "$QT_CMD_BIN" pair --help 2>&1 || true)"
+      fi
+      out="$QT_PAIR_HELP"
+      ;;
+  esac
+  printf '%s' "$out"
+}
+
 stream_flags_supported() {
-  # $1 binario, $2 flag. Usa la ayuda de "stream"; si no hay ayuda, asume falsy.
-  local bin="$1" flag="$2" out
-  out="$("$bin" stream --help 2>&1 || true)"
-  grep -q -- "$flag" <<<"$out"
+  local flag="$1" out
+  out="$(qt_help stream)"
+  grep -qE -- "(^|[[:space:]])${flag}([[:space:]]|<|$)" <<<"$out"
 }
 
 build_qt_command() {
   # Salida: un array global QT_CMD. Moonlight Qt 6.x usa --resolution WxH y
   # --video-codec H.264; versiones anteriores usaban --width/--height y --codec.
   QT_CMD=("$QT_CMD_BIN" stream "$HOST" "$APPID" --fps "$FPS" --bitrate "$BITRATE")
-  if stream_flags_supported "$QT_CMD_BIN" --width; then
+  if stream_flags_supported --width; then
     QT_CMD+=(--width "$WIDTH" --height "$HEIGHT")
-  elif stream_flags_supported "$QT_CMD_BIN" --resolution; then
+  elif stream_flags_supported --resolution; then
     QT_CMD+=(--resolution "${WIDTH}x${HEIGHT}")
   else
     WARN_NO_RESOLUTION=1
   fi
-  if stream_flags_supported "$QT_CMD_BIN" --codec; then
+  if stream_flags_supported --codec; then
     QT_CMD+=(--codec h264)
-  elif stream_flags_supported "$QT_CMD_BIN" --video-codec; then
+  elif stream_flags_supported --video-codec; then
     QT_CMD+=(--video-codec H.264)
   else
     WARN_NO_CODEC=1
   fi
+  # Moonlight Qt 6.x sin X11/Wayland: EGLFS sobre KMS/DRM. La app se tamano
+  # completo en pantalla; no forzamos QT_QPA_PLATFORM para el stream real.
 }
 
 WARN_NO_RESOLUTION=0
@@ -224,16 +258,19 @@ check_moonlight_bin() {
 }
 
 # Moonlight Qt 6.x ya no trae 'ping' (acciones: list, quit, stream, pair).
-# Si hay ping se usa; si no, 'list <host>' sirve para saber si el host responde.
+# Si hay ping se usa; si no, 'list <host>' sirve para saber si el host responde
+# (y si estamos pareados). Se ejecuta con Qt offscreen/SDL dummy para no
+# quedarse con KMS/DRM ni cambiar el modo de pantalla durante la consulta.
 qt_probe() {
-  local out="" rc=0
+  local main_help out="" rc=0
   [[ -n "$QT_BIN" ]] || return 1
-  if "$QT_BIN" --help 2>&1 | grep -qE '^[[:space:]]+ping[[:space:]]'; then
-    "$QT_BIN" ping "$HOST" 2>&1
+  main_help="$(qt_help main)"
+  if grep -qE '^[[:space:]]+ping([[:space:]]|$)' <<<"$main_help"; then
+    QT_QPA_PLATFORM=offscreen SDL_VIDEODRIVER=dummy timeout 20 "$QT_BIN" ping "$HOST" 2>&1
     return $?
   fi
-  if "$QT_BIN" list --help >/dev/null 2>&1; then
-    out="$(timeout 15 "$QT_BIN" list "$HOST" 2>&1)" || rc=$?
+  if grep -qE '^[[:space:]]+list([[:space:]]|$)' <<<"$main_help"; then
+    out="$(QT_QPA_PLATFORM=offscreen SDL_VIDEODRIVER=dummy timeout "${MOONLIGHT_LIST_TIMEOUT:-30}" "$QT_BIN" list "$HOST" 2>&1)" || rc=$?
     printf '%s' "$out"
     return "$rc"
   fi
@@ -273,16 +310,25 @@ ensure_paired() {
     _fail "pareo" "no hay moonlight ni moonlight-qt para emparejar; instala el cliente Moonlight"
     return 1
   fi
-  if [[ ! -t 0 ]]; then
-    _fail "pareo" "no hay terminal para ver el PIN del pareo; ejecuta en la Pi con terminal o empareja a mano"
+  if [[ ! -t 0 && -z "$PAIR_PIN" ]]; then
+    _fail "pareo" "no hay terminal para ver el PIN del pareo; ejecuta en la Pi con terminal, pasa --pair-pin PIN o empareja a mano"
     return 1
   fi
   log INFO "emparejando $HOST: sigue el PIN que aparezca y metelo en Sunshine (interfaz web del portatil)"
   local -a pair_args=(pair "$HOST")
-  if [[ -n "$PAIR_PIN" ]] && "$QT_BIN" pair --help 2>&1 | grep -q -- '--pin'; then
-    pair_args+=(--pin "$PAIR_PIN")
+  local pair_help=""
+  pair_help="$(qt_help pair)"
+  if [[ -n "$PAIR_PIN" ]]; then
+    if grep -qE '(^|[[:space:]])--pin([[:space:]]|<|$)' <<<"$pair_help"; then
+      pair_args+=(--pin "$PAIR_PIN")
+    else
+      _warn "pareo" "esta CLI de Moonlight no admite --pin; se usa el PIN aleatorio que muestre pair"
+    fi
   fi
-  "$QT_BIN" "${pair_args[@]}" 2>&1 | tee "$RESULTS_DIR/pair.log" || true
+  if [[ -n "$PAIR_PIN" && ! -t 0 ]]; then
+    log INFO "pareo sin terminal: si el PIN no se ve, usa --pair-pin con el PIN mostrado y metelo en Sunshine"
+  fi
+  QT_QPA_PLATFORM=offscreen SDL_VIDEODRIVER=dummy timeout "${MOONLIGHT_PAIR_TIMEOUT:-180}" "$QT_BIN" "${pair_args[@]}" 2>&1 | tee "$RESULTS_DIR/pair.log" || true
   deadline=$(( $(date +%s) + ${MOONLIGHT_PAIR_WAIT:-120} ))
   while (( $(date +%s) < deadline )); do
     if qt_probe >/dev/null 2>&1; then

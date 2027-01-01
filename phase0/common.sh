@@ -62,6 +62,11 @@ section() {
 # Inicializa directorios y log. Debe llamarse antes de record/pass/finish.
 init_runtime() {
   local title="$1"
+  # Por SSH, XDG_RUNTIME_DIR suele venir vacio; Moonlight/SDL/PipeWire lo
+  # necesitan para el socket de audio y el bus de sesion del usuario.
+  if [[ -z "${XDG_RUNTIME_DIR:-}" && -d "/run/user/$(id -u)" ]]; then
+    export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+  fi
   mkdir -p "$RESULTS_DIR" "$LOG_DIR" 2>/dev/null || true
   if ! : >>"$LOG_FILE" 2>/dev/null; then
     LOG_FILE="/dev/null"
@@ -146,7 +151,7 @@ EOF
 require_cmd() {
   local cmd="$1" hint="${2:-}"
   if have "$cmd"; then
-    PASS "dependencia:$cmd" "encontrado: $(command -v "$cmd")"
+    _pass "dependencia:$cmd" "encontrado: $(command -v "$cmd")"
     return 0
   fi
   _fail "dependencia:$cmd" "falta ${cmd}${hint:+ - $hint}"

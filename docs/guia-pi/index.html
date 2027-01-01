@@ -600,23 +600,23 @@ evtest</code></pre>
       <p class="lede">Es la prueba más exigente de la fase 0: RetroArch en 32 y 64 bits, PCSX-ReARMed para PS1 y 15 minutos por configuración a velocidad normal, sin cortes de audio y por debajo de 60 °C. Ve con calma; aquí se decide también si la consola va a 32 o a 64 bits.</p>
 
       <h3><span class="h3-num">8.1</span>Instala RetroPie-Setup y los emuladores</h3>
-      <p>No instales RetroArch desde <code>apt</code>: RetroPie-Setup trae su propio RetroArch y sus cores, y es lo que espera la fase 0. Instálalo en <code>/opt</code>, fuera del home de <code>emustream</code>.</p>
+      <p>No instales RetroArch desde <code>apt</code>: RetroPie-Setup trae su propio RetroArch y sus cores, y es lo que espera la fase 0. Instálalo en <code>/opt</code>, fuera del home de <code>emustream</code>. El método más fiable es la línea de comandos; la interfaz de menú de RetroPie-Setup también sirve, pero en Pi 3 con imagen de 64 bits suele fallar al compilar el paquete independiente <code>pcsx-rearmed</code> (no existe para <code>rpi3</code>): el core de PS1 que hay que usar es el libretro <strong><code>lr-pcsx-rearmed</code></strong>.</p>
       <figure class="term" data-shell="pi">
         <figcaption class="term-head">
           <span class="term-tag">Raspberry Pi · SSH</span>
-          <span class="term-title">Descargar y abrir RetroPie-Setup</span>
+          <span class="term-title">Instalar RetroArch y los cores por CLI</span>
           <button class="copy-btn" type="button" data-copy aria-label="Copiar comandos para instalar RetroPie-Setup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="copy-label">Copiar</span></button>
         </figcaption>
-        <pre><code>sudo apt install -y git
+        <pre><code>sudo apt install -y git file
 sudo git clone --depth 1 https://github.com/RetroPie/RetroPie-Setup.git /opt/retropie-setup
-sudo /opt/retropie-setup/retropie_setup.sh</code></pre>
+cd /opt/retropie-setup
+sudo ./retropie_packages.sh retroarch _auto_
+sudo ./retropie_packages.sh lr-pcsx-rearmed _auto_
+sudo ./retropie_packages.sh lr-mupen64plus-next _auto_
+sudo ./retropie_packages.sh lr-parallel-n64 _auto_</code></pre>
       </figure>
-      <p>En el menú de RetroPie-Setup:</p>
-      <ol class="number-list">
-        <li><strong>Manage packages → Manage core packages → retroarch</strong>: instala la build binaria y sus dependencias. No hace falta EmulationStation para esta prueba.</li>
-        <li><strong>Manage packages → Manage optional packages</strong>: instala el core de PS1 (<code>pcsx-rearmed</code> / <code>lr-pcsx-rearmed</code>) y el de N64 que ofrezca tu versión para Pi 3 (<code>lr-mupen64plus-next</code>, <code>lr-mupen64plus</code> o <code>lr-parallel-n64</code>). Los nombres exactos cambian entre versiones de RetroPie: elige el que aparezca.</li>
-        <li>Vuelve al menú principal y sal. RetroPie-Setup instala varias dependencias por su cuenta; deja que termine sin cortar el SSH.</li>
-      </ol>
+      <p>Si prefieres la interfaz gráfica (<code>sudo /opt/retropie-setup/retropie_setup.sh</code>), instala <strong>Manage core packages → retroarch</strong> y los cores <code>lr-pcsx-rearmed</code> (PS1) y <code>lr-mupen64plus-next</code> / <code>lr-parallel-n64</code> (N64); no hace falta EmulationStation para esta prueba. Si al seleccionar <code>pcsx-rearmed</code> aparece un error, es lo esperado: sal del menú o ignóralo, porque el core válido ya está instalado como <code>lr-pcsx-rearmed</code>.</p>
+      <p>Los paquetes quedan en <code>/opt/retropie/emulators/retroarch/bin/retroarch</code> y <code>/opt/retropie/libretrocores/</code>. Deja que termine sin cortar el SSH; RetroPie-Setup instala dependencias por su cuenta.</p>
 
       <h3><span class="h3-num">8.2</span>Haz visible el binario de RetroArch</h3>
       <p>El script de fase 0 busca en el <code>PATH</code> los nombres <code>retroarch64</code>, <code>retroarch32</code> o <code>retroarch</code>, y usa <code>file -L</code> para deducir la arquitectura. Localiza el binario y crea el enlace que toque:</p>
@@ -641,7 +641,22 @@ command -v retroarch64</code></pre>
       </figure>
       <aside class="callout callout--warn">
         <p class="callout-title">32 y 64 bits a la vez</p>
-        <p><code>--emu-bits both</code> necesita un binario de cada arquitectura en el <code>PATH</code>: <code>retroarch64</code> y <code>retroarch32</code>. En una imagen de 64 bits lo normal es tener solo el de 64; en una de 32, solo el de 32. El de 32 bits solo sirve si es un binario <code>armhf</code> que arranca de verdad en tu sistema. Si solo tienes una arquitectura, ejecuta la pasada con <code>--emu-bits 64</code> o <code>--emu-bits 32</code> y anota cuál falta; la decisión 32 vs 64 se toma con estos resultados y se puede completar en la otra imagen.</p>
+        <p><code>--emu-bits both</code> necesita un binario de cada arquitectura en el <code>PATH</code>: <code>retroarch64</code> y <code>retroarch32</code>, y cores de la arquitectura correspondiente. En una imagen de 64 bits RetroPie instala RetroArch y cores <code>aarch64</code> (solo 64 bits); el binario de 32 bits requeriría una imagen de 32 bits o multilib <code>armhf</code>. En esta pasada usa <code>--emu-bits 64</code> y anota que falta la de 32; la comparación 32 vs 64 se completa con otra imagen si hace falta.</p>
+      </aside>
+      <aside class="callout callout--warn">
+        <p class="callout-title">Sin escritorio: KMS/DRM debe quedar libre</p>
+        <p>RetroArch y el menú se dibujan directamente sobre KMS/DRM, pero un escritorio (LightDM/labwc) retiene el dispositivo DRM y hace que RetroArch falle con <code>[KMS]: Error when switching mode</code>. Si tu imagen trae escritorio, desactívalo antes de las pruebas; libera además 100–200 MB de RAM:</p>
+        <figure class="term" data-shell="pi">
+          <figcaption class="term-head">
+            <span class="term-tag">Raspberry Pi · SSH</span>
+            <span class="term-title">Desactivar el escritorio y arrancar en consola</span>
+            <button class="copy-btn" type="button" data-copy aria-label="Copiar comandos para desactivar el escritorio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="copy-label">Copiar</span></button>
+          </figcaption>
+          <pre><code>sudo systemctl disable --now lightdm
+sudo systemctl set-default multi-user.target
+free -m</code></pre>
+        </figure>
+        <p>No borres paquetes ni archivos: se puede revertir con <code>sudo systemctl enable --now lightdm</code>. Si tu imagen no tiene <code>lightdm</code>, el primer comando avisa de que no existe y no pasa nada.</p>
       </aside>
 
       <h3><span class="h3-num">8.3</span>Prepara ROM y BIOS (no van al repo)</h3>
@@ -669,11 +684,12 @@ command -v retroarch64</code></pre>
         </figcaption>
         <pre><code>cd ~/emustream/phase0
 bash runner/checklist --stage emulators --with-emulators \
-  --emu-system n64 --emu-bits both --emu-duration 900 \
+  --emu-system n64 --emu-bits 64 --emu-duration 900 \
   --rom ~/roms/juego.n64 \
   --out results/emuladores-n64</code></pre>
       </figure>
-      <p><strong>No añadas <code>--yes</code>.</strong> Al acabar cada sesión de 15 minutos el script te pregunta si oíste audio continuo sin cortes y si jugaste a velocidad normal; esas dos respuestas son parte del criterio y conviene darlas mirando la tele, no automatizarlas. RetroArch se abre a pantalla completa: juega de verdad durante los 15 minutos.</p>
+      <p>Usa <code>--emu-bits 64</code> en la imagen de 64 bits (o <code>--emu-bits 32</code> en una de 32); solo pon <code>--emu-bits both</code> si tienes RetroArch y cores de las dos arquitecturas.</p>
+      <p><strong>No añadas <code>--yes</code>.</strong> Al acabar cada sesión de 15 minutos el script te pregunta si oíste audio continuo sin cortes y si jugaste a velocidad normal; esas dos respuestas son parte del criterio y conviene darlas mirando la tele, no automatizarlas. RetroArch se abre a pantalla completa: juega de verdad durante los 15 minutos. El script elige <code>video_driver=gl</code> (contexto KMS) y <code>audio_driver=alsa</code>; si la sesión no arranca, revisa el log <code>n64-64.log</code> de la carpeta de resultados.</p>
 
       <h3><span class="h3-num">8.5</span>PS1: otra pasada, con BIOS y en su propio <code>--out</code></h3>
       <figure class="term" data-shell="pi">
@@ -683,11 +699,11 @@ bash runner/checklist --stage emulators --with-emulators \
           <button class="copy-btn" type="button" data-copy aria-label="Copiar comando del checklist de PS1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="copy-label">Copiar</span></button>
         </figcaption>
         <pre><code>bash runner/checklist --stage emulators --with-emulators \
-  --emu-system ps1 --emu-bits both --emu-duration 900 \
-  --rom ~/roms/juego.cue --bios ~/bios/scph1001.bin \
+  --emu-system ps1 --emu-bits 64 --emu-duration 900 \
+  --rom ~/roms/juego.cue --bios ~/bios/SCPH1001.bin \
   --out results/emuladores-ps1</code></pre>
       </figure>
-      <p>El runner solo admite una <code>--rom</code> y un <code>--bios</code> por ejecución, por eso N64 y PS1 van en pasadas separadas con <code>--out</code> distinto. El core se autodetecta: <code>mupen64plus-next*</code>, <code>mupen64plus*</code> o <code>parallel-n64*</code> para N64; <code>pcsx_rearmed*</code> para PS1. Si el core está en una ruta que no encuentra, invoca el script directamente con <code>--core /ruta/al/core_libretro.so</code> y las mismas opciones de sistema, bits, duración, ROM y BIOS.</p>
+      <p>El runner solo admite una <code>--rom</code> y un <code>--bios</code> por ejecución, por eso N64 y PS1 van en pasadas separadas con <code>--out</code> distinto. El core se autodetecta entre los <code>*_libretro.so</code> de <code>/opt/retropie/libretrocores</code>: <code>mupen64plus_next*</code>, <code>mupen64plus*</code> o <code>parallel_n64*</code> para N64; <code>pcsx_rearmed*</code> para PS1 (el paquete es <code>lr-pcsx-rearmed</code>). Si el core está en una ruta que no encuentra, invoca el script directamente con <code>--core /ruta/al/core_libretro.so</code> y las mismas opciones de sistema, bits, duración, ROM y BIOS. Los nombres de archivo distinguen mayúsculas y minúsculas: pasa la ruta exacta de la BIOS (por ejemplo <code>~/bios/SCPH1001.bin</code>).</p>
 
       <aside class="callout">
         <p class="callout-title">Cuenta el tiempo</p>
@@ -725,20 +741,20 @@ bash runner/checklist --stage emulators --with-emulators \
 sudo apt update
 sudo apt install -y moonlight-qt</code></pre>
       </figure>
-      <p>El script de fase 0 llama al binario <code>moonlight</code>. Comprueba qué nombre instala tu paquete y, si hace falta, deja un enlace en el <code>PATH</code>:</p>
+      <p>El paquete oficial instala el binario <code>moonlight-qt</code> (no <code>moonlight</code>). El script de fase 0 detecta los dos nombres; si quieres usar el comando corto, deja un enlace en el <code>PATH</code>:</p>
       <figure class="term" data-shell="pi">
         <figcaption class="term-head">
           <span class="term-tag">Raspberry Pi · SSH</span>
-          <span class="term-title">Asegurar el comando moonlight en el PATH</span>
+          <span class="term-title">Comprobar Moonlight Qt y su CLI</span>
           <button class="copy-btn" type="button" data-copy aria-label="Copiar comandos para enlazar moonlight"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="copy-label">Copiar</span></button>
         </figcaption>
         <pre><code>command -v moonlight moonlight-qt
-moonlight --version
-# si solo existe moonlight-qt:
+moonlight-qt --version
+# opcional, para usar el nombre corto:
 sudo ln -sf "$(command -v moonlight-qt)" /usr/local/bin/moonlight
-moonlight stream --help | head -n 20</code></pre>
+QT_QPA_PLATFORM=offscreen SDL_VIDEODRIVER=dummy moonlight-qt stream --help | grep -E 'resolution|video-codec|fps|bitrate'</code></pre>
       </figure>
-      <p>La CLI de Moonlight Qt 6.x permite <code>moonlight pair</code> y <code>moonlight stream</code>; el script comprueba qué opciones admite (<code>--fps</code>, <code>--bitrate</code>, <code>--width</code>, <code>--codec</code>). Si tu versión es antigua y no trae esos flags, actualiza o pasa directamente al plan B. Si el repo no tiene paquete para tu arquitectura, compila Moonlight Qt desde su código o usa Embedded.</p>
+      <p>La CLI de Moonlight Qt 6.x tiene las acciones <code>list</code>, <code>pair</code>, <code>stream</code> y <code>quit</code>; ya no existe <code>ping</code>. Para 720p60 H.264 usa <code>stream --resolution 1280x720 --fps 60 --bitrate 20000 --video-codec H.264</code>; el script comprueba qué opciones admite tu versión (en versiones antiguas eran <code>--width</code>/<code>--height</code> y <code>--codec</code>) y lanza el comando adecuado. Sin X11 ni Wayland (consola/KMS), Moonlight 6 usa EGLFS: necesita el dispositivo DRM libre, igual que RetroArch y el menú. Si tu versión no trae estos flags, actualiza o pasa al plan B.</p>
 
       <h3><span class="h3-num">9.3</span>Plan B: Moonlight Embedded con <code>fkms</code></h3>
       <p>Solo hace falta si Moonlight Qt falla. <code>--ml-mode auto</code> prueba Qt y, si no supera la prueba, intenta Embedded. El script espera el binario <code>moonlight-embedded</code> y su configuración en <code>/etc/moonlight/moonlight.conf</code>:</p>
@@ -768,7 +784,7 @@ bash runner/checklist --stage moonlight \
   --out results/moonlight</code></pre>
       </figure>
       <ul class="clean-list">
-        <li><strong>Emparejamiento:</strong> si el portátil no está emparejado, el script ejecuta <code>moonlight pair</code>, que muestra un PIN. Introdúcelo en Sunshine (interfaz web del portátil) y pulsa Enter en la Pi cuando el script lo pida. Si se queda colgado, empareja antes a mano con <code>moonlight pair 192.168.0.50</code> y repite la etapa; si ya estabas emparejado, <code>moonlight ping</code> lo detecta solo.</li>
+        <li><strong>Emparejamiento:</strong> si el portátil no está emparejado, el script ejecuta <code>moonlight-qt pair 192.168.0.50</code> (o <code>moonlight pair</code> si existe el enlace) y muestra un PIN de 4 dígitos; introdúcelo en la interfaz web de Sunshine del portátil. También puedes pasar el PIN con <code>--pair-pin 1234</code> o emparejar antes a mano y repetir la etapa. Si ya estabas emparejado, el script lo detecta consultando <code>moonlight-qt list 192.168.0.50</code> (la CLI 6.x no tiene <code>ping</code>).</li>
         <li><strong>No pongas <code>--yes</code>:</strong> al terminar los 300 s el script pregunta si se jugó fluido y si el audio fue continuo. Esas respuestas son el criterio de “jugable”; contéstalas con la tele delante.</li>
         <li><strong>Mientras dura:</strong> juega de verdad desde la Pi, con la tele encendida, y no lances la prueba si Ella está usando la consola o el portátil está ocupado con otra cosa.</li>
       </ul>
@@ -968,7 +984,7 @@ cargo build --release --features sdl2</code></pre>
 SDL_VIDEODRIVER=kmsdrm SDL_AUDIODRIVER=dummy ./target/release/emustream-menu --fullscreen</code></pre>
       </figure>
       <ul class="clean-list">
-        <li>La tele debe estar encendida y conectada por HDMI. KMSDRM necesita ser dueño del dispositivo DRM: no debe haber otra sesión gráfica compitiendo. En Raspberry Pi OS Lite no la hay; si añadiste <code>dtoverlay=vc4-fkms-v3d</code> para Moonlight Embedded, el backend KMSDRM puede no arrancar: <code>vc4-kms-v3d</code> y <code>fkms</code> no conviven bien.</li>
+        <li>La tele debe estar encendida y conectada por HDMI. KMSDRM necesita ser dueño del dispositivo DRM: no debe haber otra sesión gráfica compitiendo. Si la imagen trae escritorio, desactívalo con <code>sudo systemctl disable --now lightdm</code> y <code>sudo systemctl set-default multi-user.target</code> (en Raspberry Pi OS Lite no hay LightDM, pero comprueba que no quede ningún <code>labwc</code>/<code>Xorg</code>); si añadiste <code>dtoverlay=vc4-fkms-v3d</code> para Moonlight Embedded, el backend KMSDRM puede no arrancar: <code>vc4-kms-v3d</code> y <code>fkms</code> no conviven bien.</li>
         <li><strong>Qué debes ver:</strong> el menú a pantalla completa (el framebuffer de 1280×720 escalado al panel), navegable con teclado o mando, sin errores en la salida y con el log indicando el driver de vídeo <code>kmsdrm</code>.</li>
         <li><strong>Salida limpia:</strong> cierra con la combinación de salida del menú (<code>Select</code>+<code>Start</code> en el mando) o <code>Ctrl+C</code> desde SSH. El proceso debe terminar sin dejar la pantalla colgada.</li>
       </ul>
@@ -1219,7 +1235,7 @@ systemctl status unattended-upgrades --no-pager</code></pre>
         <details class="faq" id="faq-retroarch">
           <summary>RetroArch no aparece o falta un core (<code>prereq:…</code>, <code>core:…</code>)</summary>
           <div class="faq-body">
-            <p>El script busca <code>retroarch64</code>, <code>retroarch32</code> o <code>retroarch</code> en el <code>PATH</code> y cores llamados <code>pcsx_rearmed*</code>, <code>mupen64plus*</code> o <code>parallel-n64*</code>. Localízalos y enlaza el binario con el nombre de su arquitectura:</p>
+            <p>El script busca <code>retroarch64</code>, <code>retroarch32</code> o <code>retroarch</code> en el <code>PATH</code> y cores libretro (<code>*_libretro.so</code>) llamados <code>pcsx_rearmed*</code>, <code>mupen64plus_next*</code>, <code>mupen64plus*</code>, <code>parallel_n64*</code> o <code>parallel-n64*</code>. Para PS1 el paquete correcto es <code>lr-pcsx-rearmed</code>; el <code>pcsx-rearmed</code> independiente no existe para <code>rpi3</code>. Localízalos y enlaza el binario con el nombre de su arquitectura:</p>
             <figure class="term" data-shell="pi">
               <figcaption class="term-head">
                 <span class="term-tag">Raspberry Pi · SSH</span>
@@ -1227,9 +1243,10 @@ systemctl status unattended-upgrades --no-pager</code></pre>
                 <button class="copy-btn" type="button" data-copy aria-label="Copiar comandos para buscar RetroArch y cores"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="copy-label">Copiar</span></button>
               </figcaption>
               <pre><code>find /opt/retropie /usr /lib -type f -name 'retroarch*' 2&gt;/dev/null
-find /opt/retropie /usr /lib -type f \( -iname '*pcsx_rearmed*' -o -iname '*mupen64*' -o -iname '*parallel*n64*' \) 2&gt;/dev/null
+find /opt/retropie -type f -name '*_libretro.so' 2&gt;/dev/null
 file -L /usr/local/bin/retroarch64 2&gt;/dev/null</code></pre>
             </figure>
+            <p>Si RetroArch falla con <code>[KMS]: Error when switching mode</code> o se queda sin imagen, comprueba que no haya un escritorio usando el DRM: <code>sudo fuser -v /dev/dri/card0</code> no debe mostrar <code>labwc</code>/<code>Xorg</code>; si aparece <code>labwc</code>, desactiva LightDM como se indica en el paso 08.</p>
             <p>Si no hay binario de 32 bits (o de 64), el runner falla en <code>prereq:&lt;sistema&gt;-&lt;bits&gt;</code>: ejecuta de momento solo la arquitectura que tengas con <code>--emu-bits 64</code> o <code>--emu-bits 32</code>. Si el core está en una ruta rara, llama directamente a <code>check_emulators.sh</code> con <code>--core /ruta/al/core_libretro.so</code>. Y si falta la ROM o la BIOS, el fallo es <code>medio:…</code>: revisa la ruta pasada en <code>--rom</code>/<code>--bios</code>.</p>
           </div>
         </details>
@@ -1237,7 +1254,7 @@ file -L /usr/local/bin/retroarch64 2&gt;/dev/null</code></pre>
         <details class="faq" id="faq-moonlight">
           <summary>Moonlight: no existe el comando, falla el pareo o no valida <code>fkms</code></summary>
           <div class="faq-body">
-            <p>El script espera un binario llamado <code>moonlight</code> (Moonlight Qt) y, para el plan B, <code>moonlight-embedded</code>. Comprueba qué tienes y deja el enlace si el paquete instaló <code>moonlight-qt</code>:</p>
+            <p>El script detecta <code>moonlight</code> o <code>moonlight-qt</code> (Moonlight Qt) y, para el plan B, <code>moonlight-embedded</code>. Comprueba qué tienes:</p>
             <figure class="term" data-shell="pi">
               <figcaption class="term-head">
                 <span class="term-tag">Raspberry Pi · SSH</span>
@@ -1245,13 +1262,14 @@ file -L /usr/local/bin/retroarch64 2&gt;/dev/null</code></pre>
                 <button class="copy-btn" type="button" data-copy aria-label="Copiar comandos para comprobar Moonlight"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg><span class="copy-label">Copiar</span></button>
               </figcaption>
               <pre><code>command -v moonlight moonlight-qt moonlight-embedded
-moonlight ping 192.168.0.50
+QT_QPA_PLATFORM=offscreen SDL_VIDEODRIVER=dummy moonlight-qt list 192.168.0.50
 ls -l /etc/moonlight/moonlight.conf
 grep -i fkms /etc/moonlight/moonlight.conf</code></pre>
             </figure>
             <ul class="clean-list">
-              <li><strong>No existe <code>moonlight</code>:</strong> <code>sudo ln -sf "$(command -v moonlight-qt)" /usr/local/bin/moonlight</code>.</li>
-              <li><strong>No hace ping:</strong> misma LAN, IP correcta del portátil, Sunshine abierto y puertos permitidos en su firewall. Si no está emparejado, empareja a mano con <code>moonlight pair 192.168.0.50</code> e introduce el PIN en Sunshine.</li>
+              <li><strong>No existe <code>moonlight</code>:</strong> no pasa nada; el script usa <code>moonlight-qt</code>. Si quieres el nombre corto: <code>sudo ln -sf "$(command -v moonlight-qt)" /usr/local/bin/moonlight</code>.</li>
+              <li><strong>No responde el host:</strong> misma LAN, IP correcta del portátil, Sunshine abierto y puertos permitidos en su firewall. Si no está emparejado, empareja a mano con <code>moonlight-qt pair 192.168.0.50</code> (o <code>pair --pin 1234</code>) e introduce el PIN en Sunshine. La CLI 6.x no tiene <code>ping</code>: se usa <code>list</code>.</li>
+              <li><strong>EGLFS falla al abrir pantalla:</strong> Moonlight 6 sin escritorio usa EGLFS y necesita KMS/DRM libre; desactiva LightDM (<code>sudo systemctl disable --now lightdm</code>) o cualquier sesión gráfica antes de la prueba.</li>
               <li><strong>Embedded:</strong> hace falta <code>moonlight-embedded</code>, <code>/etc/moonlight/moonlight.conf</code> con el backend <code>fkms</code> y <code>dtoverlay=vc4-fkms-v3d</code> en <code>/boot/firmware/config.txt</code>; si el script avisa de que no encuentra <code>fkms</code>, no te fíes del fallback.</li>
             </ul>
           </div>

@@ -56,6 +56,52 @@ if [ -f phase0/runner/checklist ]; then
     bad "runner/checklist ejecuta la etapa real (power)"; tail -20 "$TMPDIR/emustream-runner-real.log"
   fi
 fi
+if [ -f phase0/check_emulators.sh ]; then
+  # Regresion: el dry-run no debe lanzar RetroArch ni exigir terminal.
+  EMU_TMP="$TMPDIR/emustream-emu-dry"
+  rm -rf "$EMU_TMP" && mkdir -p "$EMU_TMP/out"
+  printf 'romfake' >"$EMU_TMP/game.n64"
+  printf '#!/bin/sh\nexit 0\n' >"$EMU_TMP/retro"
+  printf 'corefake' >"$EMU_TMP/core_libretro.so"
+  chmod +x "$EMU_TMP/retro"
+  if RESULTS_DIR="$EMU_TMP/out" RESULTS_TSV="$EMU_TMP/out/results.tsv" LOG_FILE="$EMU_TMP/out/run.log" \
+    bash phase0/check_emulators.sh --system n64 --bits 64 --rom "$EMU_TMP/game.n64" \
+      --retro-bin "$EMU_TMP/retro" --core "$EMU_TMP/core_libretro.so" --dry-run \
+      >"$EMU_TMP/out.log" 2>&1 \
+    && grep -q '^DRYRUN  n64-64' "$EMU_TMP/out.log" \
+    && grep -q -- '-L .*core_libretro.so' "$EMU_TMP/out/n64-64.command" \
+    && ! grep -q '^FAIL' "$EMU_TMP/out.log"; then
+    ok "check_emulators: dry-run no lanza el emulador y pasa el core con -L"
+  else
+    bad "check_emulators: dry-run"; tail -20 "$EMU_TMP/out.log"
+  fi
+fi
+if [ -f phase0/check_moonlight.sh ]; then
+  # Regresion: Moonlight Qt 6.x (moonlight-qt) usa --resolution y --video-codec.
+  ML_TMP="$TMPDIR/emustream-ml-dry"
+  rm -rf "$ML_TMP" && mkdir -p "$ML_TMP/out"
+  cat >"$ML_TMP/moonlight-qt" <<'FAKE'
+#!/usr/bin/env bash
+if [ "${1:-}" = "stream" ] && [ "${2:-}" = "--help" ]; then
+  printf '  --resolution <resolution>  Specify custom <width>x<height> resolution\n'
+  printf '  --video-codec <video-codec>  Select video codec\n'
+elif [ "${1:-}" = "--help" ]; then
+  printf '  list  List apps\n  stream  Stream\n  pair  Pair\n'
+fi
+exit 0
+FAKE
+  chmod +x "$ML_TMP/moonlight-qt"
+  if RESULTS_DIR="$ML_TMP/out" RESULTS_TSV="$ML_TMP/out/results.tsv" LOG_FILE="$ML_TMP/out/run.log" \
+    bash phase0/check_moonlight.sh --host 192.168.0.50 --appid Emustream \
+      --qt-bin "$ML_TMP/moonlight-qt" --dry-run >"$ML_TMP/out.log" 2>&1 \
+    && grep -q -- '--resolution 1280x720' "$ML_TMP/out.log" \
+    && grep -q -- '--video-codec H.264' "$ML_TMP/out.log" \
+    && ! grep -q '^FAIL' "$ML_TMP/out.log"; then
+    ok "check_moonlight: dry-run detecta moonlight-qt y flags 6.x"
+  else
+    bad "check_moonlight: dry-run Moonlight Qt 6.x"; tail -20 "$ML_TMP/out.log"
+  fi
+fi
 if [ -f phase0/check_controller.sh ]; then
   # Regresion: has_bit debe leer bitmaps sysfs de varias palabras (key del mando).
   # Formato real de un Xbox 360: key="7cdb000000000000 0 0 0 0" (palabra mas

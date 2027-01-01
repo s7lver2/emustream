@@ -212,7 +212,7 @@ check_media() {
 }
 
 make_conf() {
-  local out="$1"
+  local out="$1" sysdir="${2:-}"
   {
     printf '# Generado por check_emulators.sh el %s\n' "$(now_iso)"
     printf '# El core se pasa con -L en la linea de comandos; aqui solo van video/audio.\n'
@@ -220,6 +220,13 @@ make_conf() {
     printf 'video_fullscreen = "true"\n'
     printf 'audio_driver = "alsa"\n'
     printf 'video_driver = "gl"\n'
+    if [[ -n "$sysdir" ]]; then
+      # PCSX-ReARMed busca la BIOS (scph1001.bin, scph5501.bin, ...) en el
+      # system_directory de RetroArch. El archivo que pasa el operador puede
+      # tener otro nombre/mayusculas; se enlaza con el nombre canonico en
+      # minúsculas dentro de una carpeta de la salida (sin copiar la BIOS).
+      printf 'system_directory = "%s"\n' "$sysdir"
+    fi
   } >"$out"
 }
 
@@ -251,11 +258,23 @@ run_session() {
   local cmdfile="$RESULTS_DIR/${tag}.command"
   local elog="$RESULTS_DIR/${tag}.log"
   local samples="$RESULTS_DIR/${tag}.samples"
+  local sysdir="" bname=""
   local ok=1
   local -a reasons=()
   local t0 end mon emu rc=0 elapsed max_temp="" th_nonzero=0 final_th="" underruns="" kernel_ok=0
 
-  make_conf "$conf"
+  if [[ "$system" == "ps1" && -n "$bios" ]]; then
+    sysdir="$RESULTS_DIR/bios-system-${tag}"
+    bname="$(basename "$bios")"
+    bname="${bname,,}"
+    if (( DRY_RUN == 0 )); then
+      mkdir -p "$sysdir"
+      ln -sf "$(readlink -f "$bios" 2>/dev/null || printf '%s' "$bios")" "$sysdir/$bname"
+    fi
+    log INFO "[$tag] BIOS: $bios -> system_directory=$sysdir ($bname)"
+  fi
+
+  make_conf "$conf" "$sysdir"
   write_command "$cmdfile" "$bin" -L "$core" --appendconfig "$conf" "$rom"
   log INFO "[$tag] comando: $(tr '\n' ' ' <"$cmdfile")"
 

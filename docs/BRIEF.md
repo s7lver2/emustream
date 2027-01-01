@@ -43,7 +43,7 @@ service/               Rust: servicio/CLI de la Pi (emustreamctl), cola de aviso
                        actualizaciones, energía
 proto/                 datos compartidos y contrato (games.json, protocol.md)
 phase0/                scripts y checklist de verificación de hardware
-scripts/               instalación, actualización con rollback, copia de guardados
+scripts/               reservado para utilidades de instalación/actualización (v1: emustreamctl)
 docs/                  arquitectura, protocolo, mockup, fase 0, runbook, decisiones
 tests/                 pruebas de integración/protocolo
 ```

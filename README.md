@@ -20,7 +20,9 @@ panel Tauri en Windows. La v1 son las fases 0-2 (retro + administración); el st
   emparejamiento.
 - **`panel/`**: app Tauri 2 en Windows; frontend vanilla que replica el mockup y backend Rust
   que SSHea a la Pi con `emustreamctl`. La vista de control en directo es fase 5.
-- **`proto/`, `scripts/`**: contrato/JSON de ejemplo y scripts de instalación/actualización.
+- **`proto/`**: contrato/JSON de ejemplo. La instalación y actualización se documentan en
+  `docs/RUNBOOK.md` y `docs/guia-pi/`; la actualización con staging/rollback vive en
+  `service/` (`emustreamctl update`). `scripts/` queda reservado para utilidades futuras.
 - **`docs/`**: spec, arquitectura, protocolo, mockup, verificación, fase 0, runbook y decisiones.
 - **`docs/guia-pi/`**: guía web estática y sin dependencias para preparar la Raspberry Pi de cero
   a menú; abrir `docs/guia-pi/index.html` en el navegador (ver `docs/guia-pi/README.md`).
@@ -89,7 +91,7 @@ emustream/
 ├── service/                emustreamctl (CLI/daemon)
 ├── panel/                  Tauri 2 (frontend + src-tauri)
 ├── proto/                  JSON/contrato de ejemplo
-├── scripts/                instalación/actualización/guardados
+├── scripts/                vacío por ahora (reservado); ver docs/RUNBOOK.md
 ├── tests/acceptance.sh     verificación sin hardware
 └── docs/                   arquitectura, protocolo, mockup, verificación,
                            fase 0, runbook, decisiones

@@ -4,9 +4,11 @@ Objetivo: comprobar antes de programar lo que es viable en la Raspberry Pi 3B+ c
 Raspberry Pi OS Lite, sin instalar el menú ni el servicio. La consola es de 1 GB de RAM;
 Nintendo 64 va justa y PS1 necesita PCSX-ReARMed.
 
-> **No se ha ejecutado nada en hardware real.** Los comandos y criterios vienen del spec
-> (`spec(1).md`, sección 8). En este equipo hay que usar `--dry-run`; la Pi es la que
-> ejecuta las pruebas largas. Un `--dry-run` es un plan, no una aprobación.
+> **Hardware real en curso (ver `docs/VERIFICATION.md`).** Los comandos y criterios vienen
+> del spec (`spec(1).md`, sección 8). En este PC hay que usar `--dry-run`; la Pi es la que
+> ejecuta las pruebas largas. Un `--dry-run` es un plan, no una aprobación. Estado el
+> 1 ene 2027: `power` y barrido de botones `controller` aprobados; `emulators` (sesión de
+> 15 min), `moonlight` y `wol` siguen pendientes de operador/portátil.
 
 ## Qué se incluye
 
@@ -56,11 +58,32 @@ bash runner/checklist --stage wol --wol-method wired \
   --wol-mac AA:BB:CC:DD:EE:FF --wol-ip 192.168.1.50 \
   --wol-attempts 5 --wol-wait 30 --yes
 
-# Emuladores, 15 min por configuración (necesita ROM y, para PS1, BIOS)
+# Emuladores, 15 min por sesión (necesita ROM y, para PS1, BIOS)
+# En una imagen de 64 bits usa --emu-bits 64; no pases --yes si quieres que
+# pregunte por audio/velocidad al terminar (parte del criterio).
 bash runner/checklist --stage emulators --with-emulators \
-  --emu-system both --emu-bits both --emu-duration 900 \
-  --rom /ruta/juego.n64 --bios /ruta/bios.bin --yes
+  --emu-system n64 --emu-bits 64 --emu-duration 900 \
+  --rom ~/roms/juego.n64 --out results/emuladores-n64
+
+bash runner/checklist --stage emulators --with-emulators \
+  --emu-system ps1 --emu-bits 64 --emu-duration 900 \
+  --rom ~/roms/juego.cue --bios ~/bios/SCPH1001.bin --out results/emuladores-ps1
 ```
+
+Notas de instalación en la Pi (ver `docs/guia-pi/index.html`, paso 08):
+
+- RetroPie-Setup se instala en `/opt/retropie-setup` y los paquetes por CLI:
+  `sudo ./retropie_packages.sh retroarch _auto_`, `lr-pcsx-rearmed`, `lr-mupen64plus-next`,
+  `lr-parallel-n64`.
+- Para PS1 el core válido es el libretro `lr-pcsx-rearmed` (`pcsx_rearmed_libretro.so`);
+  el paquete independiente `pcsx-rearmed` no existe para `rpi3` en RetroPie 4.8.12.
+- En la imagen de 64 bits solo hay RetroArch/cores `aarch64`: usar `--emu-bits 64` y anotar
+  que falta la pasada de 32 bits (requiere imagen de 32 bits).
+- RetroArch y el menú necesitan KMS/DRM libre. Si la imagen trae LightDM/escritorio:
+  `sudo systemctl disable --now lightdm && sudo systemctl set-default multi-user.target`
+  (libera ~100 MB de RAM y evita `[KMS]: Error when switching mode`).
+- El script pasa el core con `-L` y un `--appendconfig` con `video_driver=gl`,
+  `audio_driver=alsa`, `video_fullscreen=true`; el kernel KMS (`vc4-kms-v3d`) es el que usa.
 
 `--out DIR` cambia el directorio de resultados (por defecto `phase0/results`). Para no mezclar
 ejecuciones, usa un directorio nuevo o borra el anterior.
